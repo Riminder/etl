@@ -32,11 +32,17 @@ If you're unfamiliar with the project structure or core concepts, please read **
 ```bash
 git clone https://github.com/<your-org>/hrtech-etl.git
 cd hrtech-etl
-python -m venv .venv
-source .venv/bin/activate
-pip install -U pip
-pip install -e ".[dev]"
-pytest
+poetry install
+```
+
+CI runs these checks on every pull request:
+
+```bash
+poetry run black --check .
+poetry run isort --check .
+poetry run flake8 app src tests cli.py
+poetry run mypy
+poetry run pytest
 ```
 
 ---

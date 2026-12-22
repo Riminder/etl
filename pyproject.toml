@@ -14,6 +14,7 @@ pydantic = "^2.0.0"
 typer = "^0.12.0"
 jinja2 = "^3.1.0"
 requests = "^2.32.5"
+python-multipart = ">=0.0.22,<0.1"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.0.0"
@@ -21,6 +22,9 @@ black = "^24.0.0"
 isort = "^5.13.0"
 flake8 = "^7.0.0"
 ipdb = "^0.13.13"
+mypy = "^1.13"
+types-requests = "^2.33.0.20261030"
+httpx = "^0.29.0"
 
 [build-system]
 requires = ["poetry-core>=1.9.0"]
@@ -33,3 +37,21 @@ target-version = ["py39"]
 [tool.isort]
 profile = "black"
 line_length = 88
+
+[tool.mypy]
+files = ["app", "src", "tests", "cli.py"]
+mypy_path = "src"
+explicit_package_bases = true
+check_untyped_defs = true
+plugins = ["pydantic.mypy"]
+# imports the warehouse_b connector, which does not exist yet
+exclude = ["formatters/a_to_b\\.py"]
+
+[[tool.mypy.overrides]]
+module = "hrtech_etl.formatters.unified"
+disable_error_code = ["empty-body"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src"]
+python_files = ["test_*.py", "test.py"]
+pythonpath = ["."]
