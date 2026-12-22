@@ -10,7 +10,7 @@ from .connector import BaseConnector
 from .models import UnifiedJobEvent, UnifiedProfileEvent
 from .registry import get_connector_instance
 from .types import Condition, Cursor, Formatter, PushMode, PushResult, Resource
-from .utils import apply_postfilters, safe_format_resources, get_cursor_native_value
+from .utils import apply_postfilters, get_cursor_native_value, safe_format_resources
 
 # -------- PULL RESOURCES: JOBS or PROFILES --------
 
@@ -60,9 +60,7 @@ def pull(
             continue
 
         # 3) Compute last_cursor from the *last* native resource in this batch
-        last_cursor = get_cursor_native_value(
-            native_resources[-1], cursor.mode
-        )
+        last_cursor = get_cursor_native_value(native_resources[-1], cursor.mode)
         # 4) Format & write to target
         formatted_resources = safe_format_resources(
             resource, origin, target, formatter, native_resources
@@ -219,9 +217,8 @@ def _load_callable(path: str) -> Callable[..., Any]:
     module = import_module(module_name)
     return getattr(module, attr)
 
+
 from hrtech_etl.core.auth import build_auth_from_payload
-
-
 
 
 class ResourcePullConfig(BaseModel):
@@ -265,7 +262,6 @@ def run_resource_pull_from_config(cfg: ResourcePullConfig) -> Any:
     )
 
 
-
 class ResourcePushConfig(BaseModel):
     resource: str
     origin: str
@@ -292,7 +288,7 @@ def run_resource_push_from_config(cfg: ResourcePushConfig) -> PushResult:
         origin.auth = build_auth_from_payload(cfg.origin_auth, origin.auth)
     if cfg.target_auth is not None:
         target.auth = build_auth_from_payload(cfg.target_auth, target.auth)
-    
+
     return push(
         resource=resource,
         origin=origin,

@@ -1,28 +1,22 @@
 # app/api.py
-from typing import Literal, List, Dict, Optional, Any
+from typing import Any, Dict, List, Literal, Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from hrtech_etl.core.registry import (
-    list_connectors,
-    get_connector_instance,
-)
-from hrtech_etl.core.ui_schema import (
-    export_model_fields,
-    export_auth_fields,  
-)
 from hrtech_etl.core.models import UnifiedJob, UnifiedProfile
-from hrtech_etl.core.types import Resource, PushMode, Condition, Cursor
 from hrtech_etl.core.pipeline import (
+    ResourcePullConfig,
+    ResourcePushConfig,
     pull,
     push,
     run_resource_pull_from_config,
     run_resource_push_from_config,
-    ResourcePullConfig,
-    ResourcePushConfig,
 )
+from hrtech_etl.core.registry import get_connector_instance, list_connectors
+from hrtech_etl.core.types import Condition, Cursor, PushMode, Resource
+from hrtech_etl.core.ui_schema import export_auth_fields, export_model_fields
 from hrtech_etl.core.utils import build_connector_params
 from hrtech_etl.formatters.base import FORMATTER_REGISTRY, build_mapping_formatter
 
@@ -177,8 +171,7 @@ def build_formatter_route(req: BuildFormatterRequest):
         "origin": req.origin,
         "target": req.target,
         "mapping": [
-            {"from": item.from_field, "to": item.to_field}
-            for item in req.mapping
+            {"from": item.from_field, "to": item.to_field} for item in req.mapping
         ],
     }
 

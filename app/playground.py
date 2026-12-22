@@ -1,27 +1,27 @@
 # app/playground.py
-from typing import Any, Optional, List, Dict, Type
 import json
+from typing import Any, Dict, List, Optional, Type
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
+from hrtech_etl.core.auth import BaseAuth
 from hrtech_etl.core.connector import BaseConnector
-from hrtech_etl.core.registry import list_connectors, get_connector_instance
-from hrtech_etl.core.ui_schema import export_model_fields, export_auth_fields
+from hrtech_etl.core.expressions import Prefilter
+from hrtech_etl.core.models import UnifiedJobEvent, UnifiedProfileEvent
+from hrtech_etl.core.pipeline import pull, push
+from hrtech_etl.core.registry import get_connector_instance, list_connectors
 from hrtech_etl.core.types import (
     Condition,
-    Operator,
     Cursor,
     CursorMode,
-    Resource,
+    Operator,
     PushMode,
+    Resource,
 )
-from hrtech_etl.core.expressions import Prefilter
-from hrtech_etl.core.pipeline import pull, push
-from hrtech_etl.core.models import UnifiedJobEvent, UnifiedProfileEvent
-from hrtech_etl.core.auth import BaseAuth
+from hrtech_etl.core.ui_schema import export_auth_fields, export_model_fields
 from hrtech_etl.formatters.base import build_mapping_formatter
 
 router = APIRouter()

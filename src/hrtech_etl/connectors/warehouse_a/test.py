@@ -5,6 +5,10 @@ from typing import Any, Dict, List, Optional
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from app.main import create_app
+from hrtech_etl.connectors.warehouse_a import WarehouseAConnector
+from hrtech_etl.connectors.warehouse_a.actions import WarehouseAActions
+from hrtech_etl.connectors.warehouse_a.models import WarehouseAJob, WarehouseAProfile
 from hrtech_etl.core.auth import BaseAuth
 from hrtech_etl.core.pipeline import pull, push
 from hrtech_etl.core.registry import ConnectorMeta, register_connector
@@ -16,12 +20,6 @@ from hrtech_etl.core.types import (
     Resource,
     WarehouseType,
 )
-from hrtech_etl.connectors.warehouse_a import WarehouseAConnector
-from hrtech_etl.connectors.warehouse_a.actions import WarehouseAActions
-from hrtech_etl.connectors.warehouse_a.models import WarehouseAJob, WarehouseAProfile
-
-from app.main import create_app
-
 
 # ---------------------------------------------------------------------------
 # Dummy implementations (shared between direct connector tests & API tests)
@@ -185,9 +183,9 @@ def test_api_run_pull_jobs_with_test_connector():
             "end": None,
             "sort_by": "asc",
         },
-        "where": [],           # no prefilters
-        "having": [],          # no postfilters
-        "formatter": None,     # use unified path
+        "where": [],  # no prefilters
+        "having": [],  # no postfilters
+        "formatter": None,  # use unified path
         "formatter_id": None,  # not used here but present in schema
         "batch_size": 10,
         "dry_run": False,

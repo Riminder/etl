@@ -5,8 +5,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from pydantic import BaseModel
 
-from hrtech_etl.core.auth import BaseAuth
 from hrtech_etl.core.actions import BaseHTTPActions
+from hrtech_etl.core.auth import BaseAuth
 
 from .models import WarehouseAJob, WarehouseAProfile
 
@@ -40,7 +40,7 @@ class WarehouseAActions(BaseHTTPActions):
         # data = self._get("/jobs", params=params)
         # jobs = data.get("jobs", [])  # depends on your API
         # return [WarehouseAJob(**job) for job in data["jobs"]]
-    
+
         raise NotImplementedError(f"Implement HTTP GET /jobs with params={params!r}")
 
     def upsert_jobs(self, jobs: List[WarehouseAJob]) -> None:
@@ -72,7 +72,9 @@ class WarehouseAActions(BaseHTTPActions):
         # data = self._get("/profiles", params=params)
         # profiles = data.get("profiles", [])  # depends on your API
         # return [WarehouseAProfile(**profile) for profile in data["profiles"]]
-        raise NotImplementedError(f"Implement HTTP GET /profiles with params={params!r}")
+        raise NotImplementedError(
+            f"Implement HTTP GET /profiles with params={params!r}"
+        )
 
     def upsert_profiles(self, profiles: List[WarehouseAProfile]) -> None:
         """

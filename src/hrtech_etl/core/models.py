@@ -1,4 +1,6 @@
 # hrtech_etl/core/models.py
+from __future__ import annotations
+
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
@@ -6,11 +8,10 @@ from pydantic import BaseModel, Field
 
 from .types import BoolJoin, Cursor, CursorMode, JobEventType, ProfileEventType
 
-from __future__ import annotations
-
-#TOD limit prefilter to eq or in for keys
+# TOD limit prefilter to eq or in for keys
 
 # --- UNIFIED RESOURCES EVENTS ---
+
 
 class UnifiedJobEvent(BaseModel):
     event_id: str
@@ -31,6 +32,7 @@ class UnifiedProfileEvent(BaseModel):
 
 
 # --- UNIFIED RESOURCES UTILS ---
+
 
 class LocationFields(BaseModel):
     category: Optional[str]
@@ -157,11 +159,10 @@ class Board(BaseModel):
 
 # --- UNIFIED JOBS ---
 
+
 class UnifiedJob(BaseModel):
-    id:Optional[str] = Field(
-        description="Unique identifier of the Job."
-    )
-    origin: str # e.g., 'warehouse_a'
+    id: Optional[str] = Field(description="Unique identifier of the Job.")
+    origin: str  # e.g., 'warehouse_a'
     payload: Optional[Dict[str, Any]] = None
     key: str = Field(
         ...,
@@ -182,8 +183,8 @@ class UnifiedJob(BaseModel):
         json_schema_extra={
             "prefilter": {"operators": ["in"]},
             "in_binding": {
-                "query_field": "board_keys",   # query field name
-                "formatter": "array_string",    # which formatter to use from .utils.formatters csv, array, array_string
+                "query_field": "board_keys",  # query field name
+                "formatter": "array_string",  # which formatter to use from .utils.formatters csv, array, array_string
             },
         },
         description="Identification key of the Board attached to the Job.",
@@ -227,9 +228,9 @@ class UnifiedJob(BaseModel):
             "search_binding": {
                 "search_field": "keywords",
                 # How this group combines with other groups (title, summary, etc.)
-                "field_join": BoolJoin.AND,      # => (name) OR (skills
-                "value_join": BoolJoin.OR,        # => name1 OR name2 OR name3...
-            }
+                "field_join": BoolJoin.AND,  # => (name) OR (skills
+                "value_join": BoolJoin.OR,  # => name1 OR name2 OR name3...
+            },
         },
         description="Job title.",
     )
@@ -237,16 +238,16 @@ class UnifiedJob(BaseModel):
     location: Location = Field(..., description="Job location object.")
     url: Optional[str] = Field(None, description="Job post original URL.")
     text: str = Field(
-        ..., 
+        ...,
         description="Full text of the Job..",
         json_schema_extra={
-        "search_binding": {
-            "search_field": "keywords",
-            # How this group combines with other groups (title, summary, etc.)
-            "field_join": BoolJoin.AND,      # => (text) AND (skills...)
-            "value_join": BoolJoin.OR,        # => text1 OR text2 OR text3...
+            "search_binding": {
+                "search_field": "keywords",
+                # How this group combines with other groups (title, summary, etc.)
+                "field_join": BoolJoin.AND,  # => (text) AND (skills...)
+                "value_join": BoolJoin.OR,  # => text1 OR text2 OR text3...
             },
-        }
+        },
     )
     sections: List[Section] = Field(
         None, description="Job custom sections."
@@ -283,15 +284,15 @@ class UnifiedJob(BaseModel):
         None, description="List of courses of the Job"
     )
     tags: Optional[List[GeneralEntitySchema]] = Field(
-        None, 
+        None,
         description="List of tags of the Job.",
         json_schema_extra={
-        "prefilter": {"operators": ["in"]},
-        "in_binding": {
-            "query_field": "tags",   # query field name
-            "formatter": "array_string",    # which formatter to use from .utils.formatters: csv, array, array_string
+            "prefilter": {"operators": ["in"]},
+            "in_binding": {
+                "query_field": "tags",  # query field name
+                "formatter": "array_string",  # which formatter to use from .utils.formatters: csv, array, array_string
             },
-        }
+        },
     )
     metadatas: Optional[List[GeneralEntitySchema]] = Field(
         None, description="List of metadatas of the Job"
@@ -302,10 +303,10 @@ class UnifiedJob(BaseModel):
     ranges_date: Optional[List[RangesDate]] = Field(
         None, description="List of ranges of dates"
     )
-    
 
 
 # --- UNIFIED PROFILE UTILS ---
+
 
 class Url(BaseModel):
     type: Optional[Literal["from_resume", "linkedin", "twitter", "facebook", "github"]]
@@ -424,11 +425,10 @@ class Attachment(BaseModel):
 
 # --- UNIFIED PROFILE ---
 
-class UnifiedProfile(BaseModel): 
-    id:Optional[str] = Field(
-        description="Unique identifier of the Job."
-    )
-    origin: str # e.g., 'warehouse_a'
+
+class UnifiedProfile(BaseModel):
+    id: Optional[str] = Field(description="Unique identifier of the Job.")
+    origin: str  # e.g., 'warehouse_a'
     payload: Optional[Dict[str, Any]] = None
     key: str = Field(
         ...,
@@ -448,9 +448,9 @@ class UnifiedProfile(BaseModel):
         ...,
         json_schema_extra={
             "prefilter": {"operators": ["in"]},
-        "in_binding": {
-            "query_field": "source_keys",   # query field name
-            "formatter": "array_string",    # which formatter to use from .utils.formatters csv, array, array_string
+            "in_binding": {
+                "query_field": "source_keys",  # query field name
+                "formatter": "array_string",  # which formatter to use from .utils.formatters csv, array, array_string
             },
         },
     )
@@ -490,14 +490,14 @@ class UnifiedProfile(BaseModel):
         ...,
         description="Full text of the Profile..",
         json_schema_extra={
-        "prefilter": {"operators": ["contains"]},
-        "search_binding": {
-            "search_field": "keywords",
-            # How this group combines with other groups (title, summary, etc.)
-            "field_join": BoolJoin.AND,      # => (text) AND (skills...)
-            "value_join": BoolJoin.OR,        # => text1 OR text2 OR text3...
+            "prefilter": {"operators": ["contains"]},
+            "search_binding": {
+                "search_field": "keywords",
+                # How this group combines with other groups (title, summary, etc.)
+                "field_join": BoolJoin.AND,  # => (text) AND (skills...)
+                "value_join": BoolJoin.OR,  # => text1 OR text2 OR text3...
             },
-        }
+        },
     )
     text_language: Optional[str] = Field(
         None, description="Code language of the Profile. type: string code ISO 639-1"
@@ -518,7 +518,8 @@ class UnifiedProfile(BaseModel):
         None, description="List of documents attached to the Profile."
     )
     skills: Optional[List[Skill]] = Field(
-        None, description="List of skills of the Profile.",
+        None,
+        description="List of skills of the Profile.",
     )
     languages: Optional[List[GeneralEntitySchema]] = Field(
         None, description="List of spoken languages of the profile"
@@ -536,15 +537,15 @@ class UnifiedProfile(BaseModel):
         None, description="List of interests of the Profile."
     )
     tags: Optional[List[GeneralEntitySchema]] = Field(
-        None, 
+        None,
         description="List of tags of the Profile.",
         json_schema_extra={
-        "prefilter": {"operators": ["in"]},
-        "in_binding": {
-            "query_field": "tags",   # query field name
-            "formatter": "array",    # which formatter to use from .utils.formatters
+            "prefilter": {"operators": ["in"]},
+            "in_binding": {
+                "query_field": "tags",  # query field name
+                "formatter": "array",  # which formatter to use from .utils.formatters
             },
-        }
+        },
     )
     metadatas: Optional[List[GeneralEntitySchema]] = Field(
         None, description="List of metadatas of the Profile."
@@ -552,5 +553,3 @@ class UnifiedProfile(BaseModel):
     labels: Optional[List[Label]] = Field(
         None, description="List of labels of the Profile."
     )
-
-

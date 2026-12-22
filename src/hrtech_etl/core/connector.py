@@ -1,18 +1,19 @@
 # hrtech_etl/core/connector.py
 from abc import ABC, abstractmethod
-from typing import Any, Iterable, List, Optional, Tuple, Type, Dict
+from typing import Any, Dict, Iterable, List, Optional, Tuple, Type
 
 from pydantic import BaseModel
 
 from .auth import BaseAuth
 from .models import UnifiedJob, UnifiedJobEvent, UnifiedProfile, UnifiedProfileEvent
-from .types import Condition, CursorMode, Resource, WarehouseType, Cursor, Operator
+from .types import Condition, Cursor, CursorMode, Operator, Resource, WarehouseType
 from .utils import (
     build_cursor_query_params,
-    build_eq_query_params, 
+    build_eq_query_params,
     build_search_query_params,
-    get_cursor_native_value
+    get_cursor_native_value,
 )
+
 
 class BaseConnector(ABC):
     """
@@ -209,9 +210,9 @@ class BaseConnector(ABC):
     def read_resources_batch(
         self,
         resource: Resource,
-        cursor: Cursor=Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc"),
+        cursor: Cursor = Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc"),
         where: list[Condition] | None = None,
-        batch_size: int=1000,
+        batch_size: int = 1000,
     ) -> Tuple[List[BaseModel], Optional[str]]:
         if resource == Resource.JOB:
             return self.read_jobs_batch(
@@ -227,7 +228,7 @@ class BaseConnector(ABC):
             )
         else:
             raise ValueError(f"Unsupported resource: {resource}")
-    
+
     def _finalize_read_batch(
         self,
         resources: List[BaseModel],
@@ -249,8 +250,8 @@ class BaseConnector(ABC):
             return [], cursor.start
 
         next_cursor = get_cursor_native_value(
-            resource=resources[-1],      # last native object of the batch
-            cursor_mode=cursor.mode, # which field to use (id / created_at / updated_at)
+            resource=resources[-1],  # last native object of the batch
+            cursor_mode=cursor.mode,  # which field to use (id / created_at / updated_at)
         )
         return resources, next_cursor
 
@@ -317,4 +318,3 @@ class BaseConnector(ABC):
             raise ValueError(
                 f"Unsupported resource in fetch_resources_by_events: {resource}"
             )
-    

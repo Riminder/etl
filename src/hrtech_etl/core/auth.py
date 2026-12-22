@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Dict, Optional, Any
+from typing import Any, Dict, Optional
 
 
 class BaseAuth(ABC):
@@ -79,6 +79,7 @@ class BearerAuth(BaseAuth):
     def as_headers(self) -> Dict[str, str]:
         return {"Authorization": f"Bearer {self.token}"}
 
+
 class OAuth1Auth(BaseAuth):
     def __init__(
         self,
@@ -100,7 +101,7 @@ class OAuth1Auth(BaseAuth):
         # Here we just return an empty dict as a placeholder.
         return {}
 
-    
+
 class OAuth2Auth(BaseAuth):
     def __init__(
         self,
@@ -221,6 +222,7 @@ def build_auth_from_payload(
 
     # Pydantic v2
     return auth_cls.model_validate(auth_payload)
+
 
 """
 auth = ApiKeyAuth(

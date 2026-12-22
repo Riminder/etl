@@ -1,13 +1,20 @@
 # hrtech_etl/core/utils.py
-from functools import wraps
-from typing import Any, Dict, Iterable, List, Optional, Type, Union, Callable
-
 import json
+from functools import wraps
+from typing import Any, Callable, Dict, Iterable, List, Optional, Type, Union
 
 from pydantic import BaseModel
 
 from .connector import BaseConnector
-from .types import Condition, Cursor, CursorMode, Formatter, Operator, Resource,  BoolJoin
+from .types import (
+    BoolJoin,
+    Condition,
+    Cursor,
+    CursorMode,
+    Formatter,
+    Operator,
+    Resource,
+)
 
 
 def safe_format_resources(
@@ -144,6 +151,7 @@ def single_request(fn):
 
     return wrapper
 
+
 # --- CURSOR HELPERS ---
 
 
@@ -191,7 +199,8 @@ def get_cursor_native_value(resource: BaseModel, cursor_mode: CursorMode) -> Any
 
 # --- BUILD QUERY PARAMS FROM WHERE HELPERS ---
 
-#fixme update function based on the models.py
+
+# fixme update function based on the models.py
 def build_cursor_query_params(
     cursor: Cursor,
     resource: Union[BaseModel, Type[BaseModel]],
@@ -284,8 +293,6 @@ def build_cursor_query_params(
             )
 
     return params
-
-
 
 
 def build_eq_query_params(
@@ -404,17 +411,17 @@ def build_search_query_params(
             continue
 
         # How this FIELD combines with other fields for the same search_field
-        field_join_raw = str(
-            binding.get("field_join", BoolJoin.OR.value)
-        ).lower()
+        field_join_raw = str(binding.get("field_join", BoolJoin.OR.value)).lower()
 
         # How multiple VALUES inside this field combine
-        value_join_raw = str(
-            binding.get("value_join", BoolJoin.AND.value)
-        ).lower()
+        value_join_raw = str(binding.get("value_join", BoolJoin.AND.value)).lower()
 
-        field_join = BoolJoin.AND if field_join_raw == BoolJoin.AND.value else BoolJoin.OR
-        value_join = BoolJoin.AND if value_join_raw == BoolJoin.AND.value else BoolJoin.OR
+        field_join = (
+            BoolJoin.AND if field_join_raw == BoolJoin.AND.value else BoolJoin.OR
+        )
+        value_join = (
+            BoolJoin.AND if value_join_raw == BoolJoin.AND.value else BoolJoin.OR
+        )
 
         values = _normalize_values_as_list(cond.value)
         if not values:
@@ -479,6 +486,7 @@ def build_search_query_params(
 
 InFormatter = Callable[[str, List[Any]], Any]
 
+
 def _array_formatter(param: str, values: List[Any]) -> List[Any]:
     """Default: keep as a Python list."""
     return values
@@ -498,11 +506,10 @@ def _array_string_formatter(param: str, values: List[Any]) -> str:
 
 
 IN_BINDING_FORMATTERS: Dict[str, InFormatter] = {
-    "array": _array_formatter,           # ✅ default
+    "array": _array_formatter,  # ✅ default
     "csv": _csv_formatter,
     "array_string": _array_string_formatter,
 }
-
 
 
 def _get_in_binding(

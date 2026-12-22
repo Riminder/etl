@@ -2,8 +2,10 @@
 import os
 
 from fastapi import FastAPI
+
 from .api import router as api_router
 from .playground import router as playground_router
+
 
 def create_app() -> FastAPI:
     app = FastAPI(title="hrtech-etl")

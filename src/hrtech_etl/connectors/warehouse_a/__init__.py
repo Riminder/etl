@@ -1,11 +1,10 @@
 # src/hrtech_etl/connectors/warehouse_a/__init__.py
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from pydantic import BaseModel
-from datetime import datetime
-
 
 from hrtech_etl.core.auth import ApiKeyAuth, BaseAuth
 from hrtech_etl.core.connector import BaseConnector
@@ -16,16 +15,16 @@ from hrtech_etl.core.models import (
     UnifiedProfileEvent,
 )
 from hrtech_etl.core.registry import ConnectorMeta, register_connector
-from hrtech_etl.core.types import Condition, Cursor, CursorMode, WarehouseType, Resource
+from hrtech_etl.core.types import Condition, Cursor, CursorMode, Resource, WarehouseType
 from hrtech_etl.core.utils import build_connector_params, get_cursor_native_value
 
+from .actions import WarehouseAActions
 from .models import (
     WarehouseAJob,
     WarehouseAJobEvent,
     WarehouseAProfile,
     WarehouseAProfileEvent,
 )
-from .actions import WarehouseAActions
 
 
 class WarehouseAConnector(BaseConnector):
@@ -54,7 +53,7 @@ class WarehouseAConnector(BaseConnector):
 
     def _build_actions(self) -> WarehouseAActions:
         return WarehouseAActions(auth=self.auth)
-    
+
     # ------------------------------------------------------------------
     # JOBS: unified ↔ native
     # ------------------------------------------------------------------
@@ -245,7 +244,6 @@ class WarehouseAConnector(BaseConnector):
         profiles = self.actions.fetch_profiles(params=params)
 
         return self._finalize_read_batch(resources=profiles, cursor=cursor)
-
 
     def _write_profiles_native(self, profiles: List[BaseModel]) -> None:
         assert all(isinstance(p, WarehouseAProfile) for p in profiles)
