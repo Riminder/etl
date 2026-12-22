@@ -1,12 +1,9 @@
 # src/hrtech_etl/connectors/warehouse_a/actions.py
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
-
-from pydantic import BaseModel
+from typing import Any, Dict, List
 
 from hrtech_etl.core.actions import BaseHTTPActions
-from hrtech_etl.core.auth import BaseAuth
 
 from .models import WarehouseAJob, WarehouseAProfile
 

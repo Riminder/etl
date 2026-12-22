@@ -1,25 +1,17 @@
 # src/hrtech_etl/connectors/warehouse_a/test.py
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from fastapi.testclient import TestClient
-from pydantic import BaseModel
 
 from app.main import create_app
 from hrtech_etl.connectors.warehouse_a import WarehouseAConnector
 from hrtech_etl.connectors.warehouse_a.actions import WarehouseAActions
 from hrtech_etl.connectors.warehouse_a.models import WarehouseAJob, WarehouseAProfile
 from hrtech_etl.core.auth import BaseAuth
-from hrtech_etl.core.pipeline import pull, push
+from hrtech_etl.core.pipeline import pull
 from hrtech_etl.core.registry import ConnectorMeta, register_connector
-from hrtech_etl.core.types import (
-    Condition,
-    Cursor,
-    CursorMode,
-    PushMode,
-    Resource,
-    WarehouseType,
-)
+from hrtech_etl.core.types import Cursor, CursorMode, PushMode, Resource, WarehouseType
 
 # ---------------------------------------------------------------------------
 # Dummy implementations (shared between direct connector tests & API tests)
@@ -29,8 +21,10 @@ from hrtech_etl.core.types import (
 class DummyAuth(BaseAuth):
     """Auth that does nothing (used for tests)."""
 
-    def apply(self, headers: Dict[str, str]) -> Dict[str, str]:
-        return headers
+    base_url: str = "https://dummy"
+
+    def as_headers(self) -> Dict[str, str]:
+        return {}
 
 
 class DummyActions(WarehouseAActions):
@@ -41,13 +35,8 @@ class DummyActions(WarehouseAActions):
     - upsert_* are no-ops
     """
 
-    def fetch_jobs(
-        self,
-        cursor: Cursor = Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc"),
-        where: List[Condition] | None = None,
-        batch_size: int = 1000,
-    ) -> tuple[List[WarehouseAJob], Optional[str]]:
-        now = datetime.utcnow()
+    def fetch_jobs(self, params: Dict[str, Any]) -> List[WarehouseAJob]:
+        now = datetime(2024, 1, 1)
         job = WarehouseAJob(
             job_id="job-1",
             title="Engineer",
@@ -55,8 +44,7 @@ class DummyActions(WarehouseAActions):
             updated_at=now,
             payload={},
         )
-        # No pagination in this dummy: we always return a single batch, no next_cursor
-        return [job], None
+        return [job]
 
     def upsert_jobs(self, jobs: List[WarehouseAJob]) -> None:
         # No-op in tests
@@ -66,13 +54,8 @@ class DummyActions(WarehouseAActions):
         # For push(EVENTS) tests you can implement something similar here if needed
         return []
 
-    def fetch_profiles(
-        self,
-        cursor: Cursor = Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc"),
-        where: List[Condition] | None = None,
-        batch_size: int = 1000,
-    ) -> tuple[List[WarehouseAProfile], Optional[str]]:
-        now = datetime.utcnow()
+    def fetch_profiles(self, params: Dict[str, Any]) -> List[WarehouseAProfile]:
+        now = datetime(2024, 1, 1)
         profile = WarehouseAProfile(
             profile_id="profile-1",
             full_name="John Doe",
@@ -80,7 +63,7 @@ class DummyActions(WarehouseAActions):
             updated_at=now,
             payload={},
         )
-        return [profile], None
+        return [profile]
 
     def upsert_profiles(self, profiles: List[WarehouseAProfile]) -> None:
         # No-op in tests
@@ -97,9 +80,9 @@ def _build_test_connector() -> WarehouseAConnector:
     Returns a WarehouseAConnector wired with DummyAuth + DummyActions
     so that FastAPI endpoints can run without external dependencies.
     """
-    auth = DummyAuth()
-    actions = DummyActions(base_url="https://dummy", api_key="dummy")
-    return WarehouseAConnector(auth=auth, actions=actions)
+    connector = WarehouseAConnector(auth=DummyAuth())
+    connector.actions = DummyActions(auth=connector.auth)
+    return connector
 
 
 # Register a dedicated test connector name to avoid clashing with the default one.
@@ -130,14 +113,8 @@ def test_pull_jobs_basic():
     Basic end-to-end pull using WarehouseAConnector + DummyActions,
     without going through the FastAPI layer.
     """
-    origin = WarehouseAConnector(
-        auth=DummyAuth(),
-        actions=DummyActions(base_url="", api_key="x"),
-    )
-    target = WarehouseAConnector(
-        auth=DummyAuth(),
-        actions=DummyActions(base_url="", api_key="y"),
-    )
+    origin = _build_test_connector()
+    target = _build_test_connector()
 
     cursor = Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc")
 
@@ -205,7 +182,7 @@ def test_api_run_push_resources_jobs_with_test_connector():
     """
     /api/run/push in RESOURCES mode using warehouse_a_test.
     """
-    now = datetime.utcnow().isoformat()
+    now = datetime(2024, 1, 1).isoformat()
 
     # minimal native WarehouseAJob payload matching the model
     resources: List[Dict[str, Any]] = [

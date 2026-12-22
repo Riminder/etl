@@ -1,18 +1,14 @@
 # hrtech_etl/core/connector.py
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Iterable, List, Optional, Tuple, Type
+from datetime import datetime
+from typing import Any, Iterable, List, Optional, Tuple, Type
 
 from pydantic import BaseModel
 
 from .auth import BaseAuth
 from .models import UnifiedJob, UnifiedJobEvent, UnifiedProfile, UnifiedProfileEvent
-from .types import Condition, Cursor, CursorMode, Operator, Resource, WarehouseType
-from .utils import (
-    build_cursor_query_params,
-    build_eq_query_params,
-    build_search_query_params,
-    get_cursor_native_value,
-)
+from .types import Condition, Cursor, CursorMode, Resource, WarehouseType
+from .utils import get_cursor_native_value
 
 
 class BaseConnector(ABC):
@@ -35,9 +31,18 @@ class BaseConnector(ABC):
     # --- AUTH / INIT ---
 
     def __init__(self, auth: BaseAuth, name: str, warehouse_type: WarehouseType):
-        self.auth = auth
         self.name = name
         self.warehouse_type = warehouse_type
+        self.auth = auth
+
+    @property
+    def auth(self) -> BaseAuth:
+        return self._auth
+
+    @auth.setter
+    def auth(self, auth: BaseAuth) -> None:
+        # actions hold their own reference to auth, so they must be rebuilt with it
+        self._auth = auth
         self.actions = self._build_actions()
 
     @abstractmethod
@@ -251,9 +256,11 @@ class BaseConnector(ABC):
 
         next_cursor = get_cursor_native_value(
             resource=resources[-1],  # last native object of the batch
-            cursor_mode=cursor.mode,  # which field to use (id / created_at / updated_at)
+            cursor_mode=cursor.mode,  # which field to use
         )
-        return resources, next_cursor
+        if isinstance(next_cursor, datetime):
+            next_cursor = next_cursor.isoformat()
+        return resources, str(next_cursor)
 
     def write_resources_batch(
         self,

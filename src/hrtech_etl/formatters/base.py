@@ -1,14 +1,14 @@
 # src/hrtech_etl/formatters/base.py
-from typing import Any, Callable, Dict, List, Optional, Protocol, Sequence, TypeVar
+from typing import Any, Dict, List, Optional, Protocol, Sequence, TypeVar
 
 from pydantic import BaseModel
 
 from hrtech_etl.core.types import Formatter
 
-JIn = TypeVar("JIn", bound=BaseModel)
-JOut = TypeVar("JOut")
-PIn = TypeVar("PIn", bound=BaseModel)
-POut = TypeVar("POut")
+JIn = TypeVar("JIn", bound=BaseModel, contravariant=True)
+JOut = TypeVar("JOut", covariant=True)
+PIn = TypeVar("PIn", bound=BaseModel, contravariant=True)
+POut = TypeVar("POut", covariant=True)
 
 
 # Global registry used by the API layer to store formatter specs:

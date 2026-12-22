@@ -1,11 +1,22 @@
 # hrtech_etl/core/utils.py
+from __future__ import annotations
+
 import json
 from functools import wraps
-from typing import Any, Callable, Dict, Iterable, List, Optional, Type, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Type,
+    Union,
+)
 
 from pydantic import BaseModel
 
-from .connector import BaseConnector
 from .types import (
     BoolJoin,
     Condition,
@@ -15,6 +26,9 @@ from .types import (
     Operator,
     Resource,
 )
+
+if TYPE_CHECKING:
+    from .connector import BaseConnector
 
 
 def safe_format_resources(
@@ -74,12 +88,15 @@ def safe_format_resources(
 
     # -------- CASE 2: no formatter → unified path --------
     if resource == Resource.JOB:
-        unified_list = [origin.to_unified_job(r) for r in native_resources]
-        return [target.from_unified_job(u) for u in unified_list]
+        return [
+            target.from_unified_job(origin.to_unified_job(r)) for r in native_resources
+        ]
 
     if resource == Resource.PROFILE:
-        unified_list = [origin.to_unified_profile(r) for r in native_resources]
-        return [target.from_unified_profile(u) for u in unified_list]
+        return [
+            target.from_unified_profile(origin.to_unified_profile(r))
+            for r in native_resources
+        ]
 
     raise ValueError(f"Unsupported resource in safe_format_resources: {resource}")
 
@@ -150,6 +167,18 @@ def single_request(fn):
         return result
 
     return wrapper
+
+
+# --- FIELD METADATA HELPERS ---
+
+
+def _get_field_extra(
+    resource_cls: Type[BaseModel],
+    field_name: str,
+) -> Dict[str, Any]:
+    field = resource_cls.model_fields.get(field_name)
+    extra = field.json_schema_extra if field else None
+    return dict(extra) if isinstance(extra, dict) else {}
 
 
 # --- CURSOR HELPERS ---
@@ -230,21 +259,15 @@ def build_cursor_query_params(
     cursor_field_name = get_cursor_native_name(resource_cls, cursor.mode)
     if not cursor_field_name:
         raise ValueError(
-            f"No cursor field found for mode {cursor.mode} on resource {resource_cls.__name__}"
+            f"No cursor field found for mode {cursor.mode} "
+            f"on resource {resource_cls.__name__}"
         )
 
     # 2) Récupérer les metadata sur ce champ
-    field = resource_cls.model_fields.get(cursor_field_name) or getattr(
-        resource_cls, "__fields__", {}
-    ).get(cursor_field_name)
+    extra = _get_field_extra(resource_cls, cursor_field_name)
 
-    extra = getattr(field, "json_schema_extra", None)
-    if not extra and hasattr(field, "field_info"):  # compat pydantic v1
-        extra = getattr(field.field_info, "extra", None)
-    extra = extra or {}
-
-    start_min_param = extra.get("cursor_start_min")
-    end_max_param = extra.get("cursor_end_max")
+    start_min_param = extra.get("cursor_start_min", "")
+    end_max_param = extra.get("cursor_end_max", "")
 
     # Si on veut utiliser un cursor (start ou end), ces deux clés doivent exister
     if (cursor.start is not None or cursor.end is not None) and (
@@ -335,16 +358,7 @@ def _get_search_binding(
         resource_cls = type(resource)
     else:
         resource_cls = resource
-    model_field = resource_cls.model_fields.get(field_name)
-    if not model_field:
-        return None
-
-    extra = model_field.json_schema_extra or {}
-    binding = extra.get("search_binding")
-    if not binding:
-        return None
-
-    return binding
+    return _get_field_extra(resource_cls, field_name).get("search_binding")
 
 
 def _normalize_values_as_list(value: Any) -> List[str]:
@@ -360,7 +374,7 @@ def _normalize_values_as_list(value: Any) -> List[str]:
 
 def build_search_query_params(
     where: Optional[List[Condition]] = None,
-    resource: Union[BaseModel, Type[BaseModel]] = None,
+    resource: Optional[Union[BaseModel, Type[BaseModel]]] = None,
 ) -> Dict[str, Any]:
     """
     Aggregate CONTAINS conditions mapped via `search_binding`
@@ -481,7 +495,7 @@ def build_search_query_params(
     return result
 
 
-## WHERE FILTER HELPERS ---
+# --- WHERE FILTER HELPERS ---
 
 
 InFormatter = Callable[[str, List[Any]], Any]
@@ -516,12 +530,7 @@ def _get_in_binding(
     resource: Type[BaseModel],
     field_name: str,
 ) -> Optional[Dict[str, Any]]:
-    model_field = resource.model_fields.get(field_name)
-    if not model_field:
-        return None
-
-    extra = model_field.json_schema_extra or {}
-    return extra.get("in_binding")
+    return _get_field_extra(resource, field_name).get("in_binding")
 
 
 def build_in_query_params(
@@ -634,7 +643,7 @@ def build_connector_params(
     """
 
     where = where or []
-    params: Dict[str, any] = {}
+    params: Dict[str, Any] = {}
 
     # 1) Filtres simples (EQ / GT / GTE / LT / LTE / CONTAINS "field__xxx")
     params.update(build_eq_query_params(where))

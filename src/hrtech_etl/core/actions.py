@@ -83,7 +83,7 @@ class BaseHTTPActions(BaseModel):
 
     def _get(
         self, path: str, params: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, Any]:
+    ) -> requests.Response:
         """
         Replace this with real HTTP logic (e.g. requests, httpx).
         """
@@ -91,7 +91,7 @@ class BaseHTTPActions(BaseModel):
         headers = self.auth.build_headers()
         return requests.get(url, headers=headers, params=params or {})
 
-    def _post(self, path: str, json_body: Dict[str, Any]) -> Dict[str, Any]:
+    def _post(self, path: str, json_body: Dict[str, Any]) -> requests.Response:
         """
         Replace this with real HTTP logic (e.g. requests, httpx).
         """
@@ -99,7 +99,7 @@ class BaseHTTPActions(BaseModel):
         headers = self.auth.build_headers()
         return requests.post(url, headers=headers, json=json_body)
 
-    def _put(self, path: str, json_body: Dict[str, Any]) -> Dict[str, Any]:
+    def _put(self, path: str, json_body: Dict[str, Any]) -> requests.Response:
         """
         Replace this with real HTTP logic (e.g. requests, httpx).
         """

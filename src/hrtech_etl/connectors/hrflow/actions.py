@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+import requests
+
 from hrtech_etl.connectors.hrflow.models import (
     WarehouseHrflowJob,
     WarehouseHrflowProfile,
@@ -34,7 +36,7 @@ class WarehouseHrflowActions(BaseHTTPActions):
 
         return jobs
 
-    def create_jobs(self, jobs: List[WarehouseHrflowJob]) -> List[Dict[str, Any]]:
+    def create_jobs(self, jobs: List[WarehouseHrflowJob]) -> List[requests.Response]:
         """
         Upsert jobs in Warehouse HrFlow.ai.
         """
@@ -50,7 +52,7 @@ class WarehouseHrflowActions(BaseHTTPActions):
             response.append(resp)
         return response
 
-    def update_jobs(self, jobs: List[WarehouseHrflowJob]) -> List[Dict[str, Any]]:
+    def update_jobs(self, jobs: List[WarehouseHrflowJob]) -> List[requests.Response]:
         """
         Update jobs in Warehouse HrFlow.ai.
         """
@@ -70,20 +72,8 @@ class WarehouseHrflowActions(BaseHTTPActions):
         """
         For event-based push: fetch jobs by IDs.
         """
-        jobs = []
-        for key in job_ids:
-            resp = self._get(
-                "/job/indexing",
-                params={
-                    "board_key": self.provider_key,
-                    "key": key,
-                },
-            )
-            if resp.status_code == 200:
-                jobs.append(
-                    WarehouseHrflowJob(**resp.json().get("data"), payload=resp.json())
-                )
-        return jobs
+        # GET /job/indexing needs a board_key, which unified events do not carry
+        raise NotImplementedError
 
     # ------------------------------------------------------------------
     # PROFILES
@@ -108,7 +98,7 @@ class WarehouseHrflowActions(BaseHTTPActions):
 
     def create_profiles(
         self, profiles: List[WarehouseHrflowProfile]
-    ) -> List[Dict[str, Any]]:
+    ) -> List[requests.Response]:
         response = []
         for profile in profiles:
             resp = self._post(
@@ -123,7 +113,7 @@ class WarehouseHrflowActions(BaseHTTPActions):
 
     def update_profiles(
         self, profiles: List[WarehouseHrflowProfile]
-    ) -> List[Dict[str, Any]]:
+    ) -> List[requests.Response]:
         response = []
         for profile in profiles:
             resp = self._put(
@@ -139,20 +129,8 @@ class WarehouseHrflowActions(BaseHTTPActions):
     def fetch_profiles_by_ids(
         self, profile_ids: List[str]
     ) -> List[WarehouseHrflowProfile]:
-        profiles = []
-        for key in profile_ids:
-            resp = self._get(
-                "/profile/indexing",
-                params={
-                    "source_key": self.provider_key,
-                    "key": key,
-                },
-            )
-
-            if resp.status_code == 200:
-                profiles.append(
-                    WarehouseHrflowProfile(
-                        **resp.json().get("data"), payload=resp.json()
-                    )
-                )
-        return profiles
+        """
+        For event-based push: fetch profiles by IDs.
+        """
+        # GET /profile/indexing needs a source_key, which unified events do not carry
+        raise NotImplementedError

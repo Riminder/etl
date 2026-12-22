@@ -1,5 +1,5 @@
 # app/api.py
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Type
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
@@ -9,13 +9,11 @@ from hrtech_etl.core.models import UnifiedJob, UnifiedProfile
 from hrtech_etl.core.pipeline import (
     ResourcePullConfig,
     ResourcePushConfig,
-    pull,
-    push,
     run_resource_pull_from_config,
     run_resource_push_from_config,
 )
 from hrtech_etl.core.registry import get_connector_instance, list_connectors
-from hrtech_etl.core.types import Condition, Cursor, PushMode, Resource
+from hrtech_etl.core.types import Condition, Cursor
 from hrtech_etl.core.ui_schema import export_auth_fields, export_model_fields
 from hrtech_etl.core.utils import build_connector_params
 from hrtech_etl.formatters.base import FORMATTER_REGISTRY, build_mapping_formatter
@@ -41,6 +39,54 @@ def connectors():
     ]
 
 
+@router.get("/schema/unified/{resource}")
+def unified_fields(
+    resource: Literal["job", "profile"],
+    only_prefilterable: bool = False,
+):
+    """
+    Expose unified job/profile model fields.
+
+    Example:
+      /api/schema/unified/job
+      /api/schema/unified/job?only_prefilterable=true
+    """
+    model_cls: Type[BaseModel]
+    if resource == "job":
+        model_cls = UnifiedJob
+    else:
+        model_cls = UnifiedProfile
+
+    return export_model_fields(model_cls, only_prefilterable=only_prefilterable)
+
+
+@router.get("/schema/auth/{connector_name}")
+def connector_auth_schema(connector_name: str):
+    """
+    Expose the auth schema for a given connector.
+
+    The schema is derived from the connector's auth Pydantic model, via
+    `export_auth_fields(...)`, and is intended for UI / clients that want to
+    dynamically render the right auth params (base_url, api_key, token, ...).
+
+    Example:
+      /api/schema/auth/warehouse_a
+    """
+    try:
+        connector = get_connector_instance(connector_name)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown connector")
+
+    auth = getattr(connector, "auth", None)
+    if auth is None:
+        # connector does not require auth or builds it internally
+        return []
+
+    auth_cls = type(auth)
+    return export_auth_fields(auth_cls)
+
+
+# Declared after the fixed /schema/... routes, which it would otherwise shadow
 @router.get("/schema/{connector_name}/{resource}")
 def connector_fields(
     connector_name: str,
@@ -65,52 +111,6 @@ def connector_fields(
         model_cls = connector.profile_native_cls
 
     return export_model_fields(model_cls, only_prefilterable=only_prefilterable)
-
-
-@router.get("/schema/unified/{resource}")
-def unified_fields(
-    resource: Literal["job", "profile"],
-    only_prefilterable: bool = False,
-):
-    """
-    Expose unified job/profile model fields.
-
-    Example:
-      /api/schema/unified/job
-      /api/schema/unified/job?only_prefilterable=true
-    """
-    if resource == "job":
-        model_cls = UnifiedJob
-    else:
-        model_cls = UnifiedProfile
-
-    return export_model_fields(model_cls, only_prefilterable=only_prefilterable)
-
-
-@router.get("/schema/auth/{connector_name}")
-def connector_auth_schema(connector_name: str):
-    """
-    Expose the auth schema for a given connector.
-
-    The schema is derived from the connector's auth Pydantic model, via
-    `export_auth_fields(...)`, and is intended for UI / clients that want to
-    dynamically render the right auth params (base_url, api_key, token, extra headers, ...).
-
-    Example:
-      /api/schema/auth/warehouse_a
-    """
-    try:
-        connector = get_connector_instance(connector_name)
-    except KeyError:
-        raise HTTPException(status_code=404, detail="Unknown connector")
-
-    auth = getattr(connector, "auth", None)
-    if auth is None:
-        # connector does not require auth or builds it internally
-        return []
-
-    auth_cls = type(auth)
-    return export_auth_fields(auth_cls)
 
 
 @router.post("/run/pull")
@@ -240,24 +240,8 @@ def run_pull_with_formatter(body: RunPullWithFormatterRequest):
             ),
         )
 
-    resource = Resource(cfg.resource)
-    origin = get_connector_instance(cfg.origin)
-    target = get_connector_instance(cfg.target)
-
-    mapping = fmt_info["mapping"]
-    formatter = build_mapping_formatter(mapping)
-
-    cursor = pull(
-        resource=resource,
-        origin=origin,
-        target=target,
-        cursor=cfg.cursor,
-        where=cfg.where,
-        having=cfg.having,
-        formatter=formatter,
-        batch_size=cfg.batch_size,
-        dry_run=cfg.dry_run,
-    )
+    formatter = build_mapping_formatter(fmt_info["mapping"])
+    cursor = run_resource_pull_from_config(cfg, formatter=formatter)
     return cursor.model_dump()
 
 
@@ -291,26 +275,8 @@ def run_push_with_formatter(body: RunPushWithFormatterRequest):
             ),
         )
 
-    resource = Resource(cfg.resource)
-    origin = get_connector_instance(cfg.origin)
-    target = get_connector_instance(cfg.target)
-    mode = PushMode(cfg.mode)
-
-    mapping = fmt_info["mapping"]
-    formatter = build_mapping_formatter(mapping)
-
-    result = push(
-        resource=resource,
-        origin=origin,
-        target=target,
-        mode=mode,
-        events=cfg.events,
-        resources=cfg.resources,
-        having=cfg.having,
-        formatter=formatter,
-        batch_size=cfg.batch_size,
-        dry_run=cfg.dry_run,
-    )
+    formatter = build_mapping_formatter(fmt_info["mapping"])
+    result = run_resource_push_from_config(cfg, formatter=formatter)
     return result.model_dump()
 
 

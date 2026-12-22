@@ -1,5 +1,5 @@
 # core/registry.py
-from typing import Callable, Dict, Optional, Type
+from typing import Callable, Dict, Optional
 
 from pydantic import BaseModel
 
@@ -16,7 +16,7 @@ class ConnectorMeta(BaseModel):
         str  # e.g. "hrtech_etl.connectors.warehouse_a.models.WarehouseAProfile"
     )
     factory: Optional[str] = (
-        None  # e.g. "hrtech_etl.connectors.warehouse_a.WarehouseAConnector.build_default"
+        None  # e.g. "...warehouse_a.WarehouseAConnector.build_default"
     )
     connector_path: str  # e.g. "hrtech_etl.connectors.warehouse_a.WarehouseAConnector"
 

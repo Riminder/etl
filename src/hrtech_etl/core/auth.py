@@ -4,11 +4,13 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Optional
 
+import requests
+from pydantic import BaseModel, Field, PrivateAttr
 
-class BaseAuth(ABC):
-    def __init__(self, base_url: str, extra_headers: Optional[Dict[str, str]] = None):
-        self.base_url = base_url.rstrip("/")
-        self._extra_headers = extra_headers or {}
+
+class BaseAuth(BaseModel, ABC):
+    base_url: str
+    extra_headers: Dict[str, str] = Field(default_factory=dict)
 
     @abstractmethod
     def as_headers(self) -> Dict[str, str]:
@@ -25,76 +27,43 @@ class BaseAuth(ABC):
           - per-request headers (more)
         """
         headers = dict(self.as_headers())
-        headers.update(self._extra_headers)
+        headers.update(self.extra_headers)
         if more:
             headers.update(more)
         return headers
 
     def build_url(self, path: str) -> str:
-        return f"{self.base_url}/{path.lstrip('/')}"
+        return f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
 
 
 class ApiKeyAuth(BaseAuth):
-    def __init__(
-        self,
-        base_url: str,
-        header_name: str,
-        api_key: str,
-        extra_headers: Optional[Dict[str, str]] = None,
-    ):
-        super().__init__(base_url=base_url, extra_headers=extra_headers)
-        self.header_name = header_name
-        self.api_key = api_key
+    header_name: str
+    api_key: str
 
     def as_headers(self) -> Dict[str, str]:
         return {self.header_name: self.api_key}
 
 
 class TokenAuth(BaseAuth):
-    def __init__(
-        self,
-        base_url: str,
-        token: str,
-        scheme: str = "Token",
-        extra_headers: Optional[Dict[str, str]] = None,
-    ):
-        super().__init__(base_url=base_url, extra_headers=extra_headers)
-        self.token = token
-        self.scheme = scheme
+    token: str
+    scheme: str = "Token"
 
     def as_headers(self) -> Dict[str, str]:
         return {"Authorization": f"{self.scheme} {self.token}"}
 
 
 class BearerAuth(BaseAuth):
-    def __init__(
-        self,
-        base_url: str,
-        token: str,
-        extra_headers: Optional[Dict[str, str]] = None,
-    ):
-        super().__init__(base_url=base_url, extra_headers=extra_headers)
-        self.token = token
+    token: str
 
     def as_headers(self) -> Dict[str, str]:
         return {"Authorization": f"Bearer {self.token}"}
 
 
 class OAuth1Auth(BaseAuth):
-    def __init__(
-        self,
-        base_url: str,
-        client_key: str,
-        client_secret: str,
-        resource_owner_key: str,
-        resource_owner_secret: str,
-        extra_headers: Optional[Dict[str, str]] = None,
-    ):
-        super().__init__(base_url=base_url, extra_headers=extra_headers)
-        self.client_key = client_key
-        self.client_secret = client_secret
-        self.resource_owner_key = resource_owner_key
-        self.resource_owner_secret = resource_owner_secret
+    client_key: str
+    client_secret: str
+    resource_owner_key: str
+    resource_owner_secret: str
 
     def as_headers(self) -> Dict[str, str]:
         # OAuth1 typically uses an Authorization header with a specific format.
@@ -103,25 +72,13 @@ class OAuth1Auth(BaseAuth):
 
 
 class OAuth2Auth(BaseAuth):
-    def __init__(
-        self,
-        base_url: str,
-        client_id: str,
-        client_secret: str,
-        token_url: str,
-        scope: Optional[str] = None,
-        extra_headers: Optional[Dict[str, str]] = None,
-    ):
-        super().__init__(base_url=base_url, extra_headers=extra_headers)
-        self.client_id = client_id
-        self.client_secret = client_secret
-        self.token_url = token_url
-        self.scope = scope
-        self._access_token: Optional[str] = None
+    client_id: str
+    client_secret: str
+    token_url: str
+    scope: Optional[str] = None
+    _access_token: Optional[str] = PrivateAttr(default=None)
 
     def _fetch_access_token(self) -> str:
-        import requests
-
         data = {
             "grant_type": "client_credentials",
             "client_id": self.client_id,
@@ -142,23 +99,13 @@ class OAuth2Auth(BaseAuth):
 
 
 class LoginAuth(BaseAuth):
-    def __init__(
-        self,
-        base_url: str,
-        username: str,
-        password: str,
-        extra_headers: Optional[Dict[str, str]] = None,
-    ):
-        super().__init__(base_url=base_url, extra_headers=extra_headers)
-        self.username = username
-        self.password = password
-        self._session_token: Optional[str] = None
+    username: str
+    password: str
+    _session_token: Optional[str] = PrivateAttr(default=None)
 
     def _login(self) -> str:
-        import requests
-
         resp = requests.post(
-            f"{self.base_url}/login",
+            f"{self.base_url.rstrip('/')}/login",
             json={"username": self.username, "password": self.password},
         )
         resp.raise_for_status()
@@ -172,13 +119,6 @@ class LoginAuth(BaseAuth):
 
 
 class NoAuth(BaseAuth):
-    def __init__(
-        self,
-        base_url: str,
-        extra_headers: Optional[Dict[str, str]] = None,
-    ):
-        super().__init__(base_url=base_url, extra_headers=extra_headers)
-
     def as_headers(self) -> Dict[str, str]:
         return {}
 
@@ -188,7 +128,7 @@ class NoAuth(BaseAuth):
 
 # -------- Registry + factory helper --------
 
-_AUTH_KINDS = {
+_AUTH_KINDS: Dict[str, type[BaseAuth]] = {
     "api_key": ApiKeyAuth,
     "bearer": BearerAuth,
     "token": TokenAuth,

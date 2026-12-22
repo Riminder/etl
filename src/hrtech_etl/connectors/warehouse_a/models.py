@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 from pydantic import BaseModel, Field
 
 from hrtech_etl.core.models import UnifiedJobEvent, UnifiedProfileEvent
-from hrtech_etl.core.types import Cursor, CursorMode, JobEventType, ProfileEventType
+from hrtech_etl.core.types import CursorMode, JobEventType, ProfileEventType
 
 # ---------------------------------------------------------------------------
 # Native resources for Warehouse A

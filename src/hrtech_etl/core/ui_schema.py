@@ -166,7 +166,7 @@ def export_auth_fields(auth_cls: Type[BaseModel]) -> List[Dict[str, Any]]:
             # best-effort fallback
             is_required = f.default is None and f.default_factory is None
 
-        default = getattr(f, "default", None)
+        default = None if is_required else f.get_default(call_default_factory=True)
 
         result.append(
             {

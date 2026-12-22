@@ -131,19 +131,16 @@ def _parse_resources_json(
     for item in data:
         if not isinstance(item, dict):
             raise ValueError("Each resource must be a JSON object")
-        if hasattr(model_cls, "model_validate"):  # pydantic v2
-            resources.append(model_cls.model_validate(item))  # type: ignore[attr-defined]
-        else:  # pydantic v1
-            resources.append(model_cls.parse_obj(item))  # type: ignore[attr-defined]
+        resources.append(model_cls.model_validate(item))
     return resources
 
 
 def _parse_events_json(
     form: Dict[str, Any],
     resource: Resource,
-) -> List[BaseModel]:
+) -> List[Any]:
     """
-    Parse a JSON array from 'events_json' into a list of UnifiedJobEvent or UnifiedProfileEvent.
+    Parse a JSON array from 'events_json' into a list of unified job/profile events.
     Used for push(mode=EVENTS) in the playground.
     """
     raw = form.get("events_json")
@@ -168,10 +165,7 @@ def _parse_events_json(
     for item in data:
         if not isinstance(item, dict):
             raise ValueError("Each event must be a JSON object")
-        if hasattr(model_cls, "model_validate"):  # pydantic v2
-            events.append(model_cls.model_validate(item))  # type: ignore[attr-defined]
-        else:
-            events.append(model_cls.parse_obj(item))  # type: ignore[attr-defined]
+        events.append(model_cls.model_validate(item))
     return events
 
 
@@ -195,8 +189,8 @@ def _export_auth_fields_for_connector(conn: BaseConnector) -> List[Dict[str, Any
 def _parse_auth_from_form(
     form: Dict[str, Any],
     prefix: str,
-    default_auth: BaseAuth | None,
-) -> BaseAuth | None:
+    default_auth: BaseAuth,
+) -> BaseAuth:
     """
     Rebuild an auth object from form fields with a given prefix.
 
@@ -208,15 +202,12 @@ def _parse_auth_from_form(
       - For 'extra_headers', value is expected as JSON.
       - Automatically preserve auth_type when not provided by the form.
     """
-    if default_auth is None:
-        return None
-
     auth_cls = type(default_auth)
     fields_map = getattr(auth_cls, "model_fields", None) or getattr(
         auth_cls, "__fields__", {}
     )
 
-    payload: Dict[str, Any] = {}
+    payload: Dict[str, Any] = default_auth.model_dump()
     any_seen = False
 
     for name, field in fields_map.items():
@@ -249,9 +240,7 @@ def _parse_auth_from_form(
         return default_auth
 
     # Rebuild a fresh auth object with provided overrides
-    if hasattr(auth_cls, "model_validate"):  # pydantic v2
-        return auth_cls.model_validate(payload)  # type: ignore[attr-defined]
-    return auth_cls.parse_obj(payload)  # type: ignore[attr-defined]
+    return auth_cls.model_validate(payload)
 
 
 # ---------------------------------------------------------------------------
@@ -333,7 +322,9 @@ async def playground(request: Request):
     if not connectors_meta:
         return HTMLResponse("<h1>No connectors registered</h1>", status_code=500)
 
-    form = await request.form() if request.method == "POST" else {}
+    form: Dict[str, Any] = {}
+    if request.method == "POST":
+        form = dict(await request.form())
 
     operation = form.get("operation") or "pull"  # "pull" or "push"
     push_mode = form.get("push_mode") or "resources"  # "resources" or "events"
@@ -453,7 +444,8 @@ async def playground(request: Request):
                         dry_run=False,
                     )
                     result_summary = (
-                        f"[PUSH/RESOURCES] total_fetched={result.total_resources_fetched}, "
+                        f"[PUSH/RESOURCES] "
+                        f"total_fetched={result.total_resources_fetched}, "
                         f"pushed={result.total_resources_pushed}, "
                         f"skipped_missing={result.skipped_missing}, "
                         f"skipped_having={result.skipped_having}"

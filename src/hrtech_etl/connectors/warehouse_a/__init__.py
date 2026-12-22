@@ -9,14 +9,16 @@ from pydantic import BaseModel
 from hrtech_etl.core.auth import ApiKeyAuth, BaseAuth
 from hrtech_etl.core.connector import BaseConnector
 from hrtech_etl.core.models import (
+    Location,
+    ProfileInfo,
     UnifiedJob,
     UnifiedJobEvent,
     UnifiedProfile,
     UnifiedProfileEvent,
 )
 from hrtech_etl.core.registry import ConnectorMeta, register_connector
-from hrtech_etl.core.types import Condition, Cursor, CursorMode, Resource, WarehouseType
-from hrtech_etl.core.utils import build_connector_params, get_cursor_native_value
+from hrtech_etl.core.types import Condition, Cursor, CursorMode, WarehouseType
+from hrtech_etl.core.utils import build_connector_params
 
 from .actions import WarehouseAActions
 from .models import (
@@ -44,7 +46,7 @@ class WarehouseAConnector(BaseConnector):
     # How Warehouse A expects the sort parameter to be named (?order=created_at, etc.)
     sort_param_name = "order"
 
-    def __init__(self, auth: BaseAuth, actions: WarehouseAActions):
+    def __init__(self, auth: BaseAuth):
         super().__init__(
             auth=auth,
             name="warehouse_a",
@@ -75,12 +77,12 @@ class WarehouseAConnector(BaseConnector):
             reference=None,
             board_key="default_board",  # adapt to your real data
             board=None,
-            created_at=native.created_at.isoformat() if native.created_at else None,
-            updated_at=native.updated_at.isoformat() if native.updated_at else None,
+            created_at=native.created_at.isoformat(),
+            updated_at=native.updated_at.isoformat(),
             archived_at=None,
             name=native.title,
             summary=None,
-            location=None,  # or some real Location if you have it
+            location=Location(),  # or some real Location if you have it
             url=None,
             text=native.title,
             sections=None,
@@ -123,8 +125,8 @@ class WarehouseAConnector(BaseConnector):
 
     def read_jobs_batch(
         self,
-        where: List[Condition] | None,
         cursor: Cursor = Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc"),
+        where: List[Condition] | None = None,
         batch_size: int = 1000,
     ) -> Tuple[List[BaseModel], Optional[str]]:
         """
@@ -178,10 +180,10 @@ class WarehouseAConnector(BaseConnector):
             key=native.profile_id,
             reference=None,
             source_key="source_default",  # adapt
-            created_at=native.created_at.isoformat() if native.created_at else None,
-            updated_at=native.updated_at.isoformat() if native.updated_at else None,
+            created_at=native.created_at.isoformat(),
+            updated_at=native.updated_at.isoformat(),
             archived_at=None,
-            info=None,  # or real ProfileInfo if you can build it
+            info=ProfileInfo(full_name=native.full_name),
             text=native.full_name,
             text_language=None,
             experiences_duration=0.0,
@@ -218,14 +220,14 @@ class WarehouseAConnector(BaseConnector):
 
     def read_profiles_batch(
         self,
-        where: List[Condition] | None,
         cursor: Cursor = Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc"),
+        where: List[Condition] | None = None,
         batch_size: int = 1000,
     ) -> Tuple[List[BaseModel], Optional[str]]:
         """
         High-level read for profiles:
 
-          - builds query params (EQ / IN / search / cursor) using WarehouseAProfile metadata
+          - builds query params (EQ / IN / search / cursor) using model metadata
           - delegates to actions.fetch_profiles(params)
         """
         where = where or []
@@ -303,12 +305,12 @@ def _build_default_connector() -> WarehouseAConnector:
 
     In real life, you'd likely create this from env vars or a config file.
     """
-    auth = ApiKeyAuth("X-API-Key", "dummy")
-    actions = WarehouseAActions(
+    auth = ApiKeyAuth(
         base_url="https://api.warehouse-a.example",
+        header_name="X-API-Key",
         api_key="dummy",
     )
-    return WarehouseAConnector(auth=auth, actions=actions)
+    return WarehouseAConnector(auth=auth)
 
 
 register_connector(
