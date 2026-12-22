@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import requests
 
@@ -16,6 +16,9 @@ class WarehouseHrflowActions(BaseHTTPActions):
     Low-level client for Warehouse A (HTTP, DB, SDK, ...).
     Replace the bodies with real logic.
     """
+
+    # board_key or source_key, needed to fetch items by IDs
+    provider_key: Optional[str] = None
 
     # ------------------------------------------------------------------
     # JOBS
@@ -72,8 +75,23 @@ class WarehouseHrflowActions(BaseHTTPActions):
         """
         For event-based push: fetch jobs by IDs.
         """
-        # GET /job/indexing needs a board_key, which unified events do not carry
-        raise NotImplementedError
+        if self.provider_key is None:
+            raise ValueError(
+                "provider_key (board_key) is required to fetch jobs by IDs"
+            )
+
+        jobs = []
+        for key in job_ids:
+            resp = self._get(
+                "/job/indexing",
+                params={
+                    "board_key": self.provider_key,
+                    "key": key,
+                },
+            )
+            if resp.status_code == 200:
+                jobs.append(WarehouseHrflowJob.model_validate(resp.json()["data"]))
+        return jobs
 
     # ------------------------------------------------------------------
     # PROFILES
@@ -131,5 +149,22 @@ class WarehouseHrflowActions(BaseHTTPActions):
         """
         For event-based push: fetch profiles by IDs.
         """
-        # GET /profile/indexing needs a source_key, which unified events do not carry
-        raise NotImplementedError
+        if self.provider_key is None:
+            raise ValueError(
+                "provider_key (source_key) is required to fetch profiles by IDs"
+            )
+
+        profiles = []
+        for key in profile_ids:
+            resp = self._get(
+                "/profile/indexing",
+                params={
+                    "source_key": self.provider_key,
+                    "key": key,
+                },
+            )
+            if resp.status_code == 200:
+                profiles.append(
+                    WarehouseHrflowProfile.model_validate(resp.json()["data"])
+                )
+        return profiles

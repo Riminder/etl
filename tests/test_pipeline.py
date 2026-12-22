@@ -1,6 +1,8 @@
+import json
 from typing import Any, Dict, List
 
 import pytest
+import requests
 
 from hrtech_etl.connectors.hrflow import (
     WarehouseHrflowActions,
@@ -8,8 +10,17 @@ from hrtech_etl.connectors.hrflow import (
     WarehouseHrflowJob,
 )
 from hrtech_etl.core.auth import ApiKeyAuth, build_auth_from_payload
-from hrtech_etl.core.pipeline import pull
-from hrtech_etl.core.types import Condition, Cursor, CursorMode, Operator, Resource
+from hrtech_etl.core.models import UnifiedJobEvent
+from hrtech_etl.core.pipeline import pull, push
+from hrtech_etl.core.types import (
+    Condition,
+    Cursor,
+    CursorMode,
+    JobEventType,
+    Operator,
+    PushMode,
+    Resource,
+)
 
 
 class Response:
@@ -166,3 +177,50 @@ def test_hrflow_parses_job_events():
 
     assert event is not None
     assert event.job_id == "9"
+
+
+def push_job_events(origin, target, *job_ids: str):
+    events = [
+        UnifiedJobEvent(event_id=i, job_id=i, type=JobEventType.CREATED)
+        for i in job_ids
+    ]
+    return push(
+        resource=Resource.JOB,
+        origin=origin,
+        target=target,
+        mode=PushMode.EVENTS,
+        events=events,
+    )
+
+
+def test_hrflow_push_events_fetches_jobs_from_the_provider(monkeypatch):
+    def fake_get(url, headers, params):
+        assert url == "https://dummy/job/indexing"
+        assert params["board_key"] == "board"
+        found = params["key"] == "1"
+        response = requests.Response()
+        response.status_code = 200 if found else 404
+        response._content = json.dumps({"data": FIVE_JOBS[0].model_dump()}).encode()
+        return response
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    origin = WarehouseHrflowConnector(auth=make_auth(), provider_key="board")
+    origin.auth = make_auth("new")
+    target, target_actions = make_connector()
+
+    result = push_job_events(origin, target, "1", "unknown")
+
+    assert result.errors == []
+    assert result.skipped_missing == 1
+    assert target_actions.updated == ["1"]
+
+
+def test_hrflow_push_events_reports_a_missing_provider_key():
+    origin = WarehouseHrflowConnector(auth=make_auth())
+    target, _ = make_connector()
+
+    result = push_job_events(origin, target, "1")
+
+    assert result.errors == [
+        "provider_key (board_key) is required to fetch jobs by IDs"
+    ]

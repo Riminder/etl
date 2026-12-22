@@ -30,7 +30,8 @@ class WarehouseHrflowConnector(BaseConnector):
     profile_native_cls = WarehouseHrflowProfile
     sort_param_name = "updated_at"
 
-    def __init__(self, auth: BaseAuth) -> None:
+    def __init__(self, auth: BaseAuth, provider_key: Optional[str] = None) -> None:
+        self.provider_key = provider_key
         super().__init__(
             auth=auth,
             name="warehouse_hrflow",
@@ -38,7 +39,7 @@ class WarehouseHrflowConnector(BaseConnector):
         )
 
     def _build_actions(self) -> WarehouseHrflowActions:
-        return WarehouseHrflowActions(auth=self.auth)
+        return WarehouseHrflowActions(auth=self.auth, provider_key=self.provider_key)
 
     # ------------------------------------------------------------------
     # JOBS: unified ↔ native
