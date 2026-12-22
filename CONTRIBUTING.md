@@ -35,7 +35,7 @@ cd hrtech-etl
 poetry install
 ```
 
-CI runs these checks on every pull request:
+CI runs these checks on demand (`gh workflow run ci.yml --ref <branch>`):
 
 ```bash
 poetry run black --check .
