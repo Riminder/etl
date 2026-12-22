@@ -18,38 +18,31 @@ python-multipart = ">=0.0.22,<0.1"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.0.0"
-black = "^24.0.0"
-isort = "^5.13.0"
-flake8 = "^7.0.0"
 ipdb = "^0.13.13"
-mypy = "^1.13"
-types-requests = "^2.33.0.20261030"
 httpx = "^0.29.0"
+ruff = "^0.17.8"
+pyright = "^1.1.414"
 
 [build-system]
 requires = ["poetry-core>=1.9.0"]
 build-backend = "poetry.core.masonry.api"
 
-[tool.black]
+[tool.ruff]
 line-length = 88
-target-version = ["py39"]
 
-[tool.isort]
-profile = "black"
-line_length = 88
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
 
-[tool.mypy]
-files = ["app", "src", "tests", "cli.py"]
-mypy_path = "src"
-explicit_package_bases = true
-check_untyped_defs = true
-plugins = ["pydantic.mypy"]
+[tool.ruff.lint.isort]
+known-first-party = ["app", "hrtech_etl"]
+
+[tool.ruff.format]
+exclude = ["*.md"]
+
+[tool.pyright]
+include = ["app", "src", "tests", "cli.py"]
 # imports the warehouse_b connector, which does not exist yet
-exclude = ["formatters/a_to_b\\.py"]
-
-[[tool.mypy.overrides]]
-module = "hrtech_etl.formatters.unified"
-disable_error_code = ["empty-body"]
+exclude = ["src/hrtech_etl/formatters/a_to_b.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]

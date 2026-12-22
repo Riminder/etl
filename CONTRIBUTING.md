@@ -38,10 +38,9 @@ poetry install
 CI runs these checks on demand (`gh workflow run ci.yml --ref <branch>`):
 
 ```bash
-poetry run black --check .
-poetry run isort --check .
-poetry run flake8 app src tests cli.py
-poetry run mypy
+poetry run ruff check .
+poetry run ruff format --check .
+poetry run pyright
 poetry run pytest
 ```
 

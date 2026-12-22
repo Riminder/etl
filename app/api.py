@@ -193,10 +193,7 @@ def get_formatter_route(formatter_id: str):
     if not fmt_info:
         raise HTTPException(status_code=404, detail="Formatter not found")
 
-    mapping = [
-        MappingItem(from_field=item["from"], to_field=item["to"])
-        for item in fmt_info["mapping"]
-    ]
+    mapping = [MappingItem.model_validate(item) for item in fmt_info["mapping"]]
 
     return BuildFormatterResponse(
         formatter_id=formatter_id,

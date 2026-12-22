@@ -82,7 +82,9 @@ class WarehouseAConnector(BaseConnector):
             archived_at=None,
             name=native.title,
             summary=None,
-            location=Location(),  # or some real Location if you have it
+            location=Location.model_validate(
+                {}
+            ),  # or some real Location if you have it
             url=None,
             text=native.title,
             sections=None,
@@ -156,7 +158,7 @@ class WarehouseAConnector(BaseConnector):
 
     def _write_jobs_native(self, jobs: List[BaseModel]) -> None:
         assert all(isinstance(j, WarehouseAJob) for j in jobs)
-        self.actions.upsert_jobs(jobs)  # type: ignore[arg-type]
+        self.actions.upsert_jobs(jobs)
 
     def get_job_id(self, native_job: BaseModel) -> str:
         assert isinstance(native_job, WarehouseAJob)
@@ -183,7 +185,7 @@ class WarehouseAConnector(BaseConnector):
             created_at=native.created_at.isoformat(),
             updated_at=native.updated_at.isoformat(),
             archived_at=None,
-            info=ProfileInfo(full_name=native.full_name),
+            info=ProfileInfo.model_validate({"full_name": native.full_name}),
             text=native.full_name,
             text_language=None,
             experiences_duration=0.0,
@@ -249,7 +251,7 @@ class WarehouseAConnector(BaseConnector):
 
     def _write_profiles_native(self, profiles: List[BaseModel]) -> None:
         assert all(isinstance(p, WarehouseAProfile) for p in profiles)
-        self.actions.upsert_profiles(profiles)  # type: ignore[arg-type]
+        self.actions.upsert_profiles(profiles)
 
     def get_profile_id(self, native_profile: BaseModel) -> str:
         assert isinstance(native_profile, WarehouseAProfile)

@@ -32,7 +32,7 @@ class WarehouseHrflowActions(BaseHTTPActions):
 
         resp = self._get("/storing/jobs", params=params)
         raw_jobs = resp.json().get("data", [])
-        jobs = [WarehouseHrflowJob(**job, payload=job) for job in raw_jobs]
+        jobs = [WarehouseHrflowJob.model_validate(job) for job in raw_jobs]
 
         return jobs
 
@@ -90,8 +90,7 @@ class WarehouseHrflowActions(BaseHTTPActions):
         resp = self._get("/storing/profiles", params=params)
         raw_profiles = resp.json().get("data", [])
         profiles = [
-            WarehouseHrflowProfile(**profile, payload=profile)
-            for profile in raw_profiles
+            WarehouseHrflowProfile.model_validate(profile) for profile in raw_profiles
         ]
 
         return profiles

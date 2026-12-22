@@ -371,13 +371,13 @@ async def playground(request: Request):
             origin_connector.auth = _parse_auth_from_form(
                 form=form,
                 prefix="origin_auth_",
-                default_auth=origin_connector.auth,  # type: ignore[arg-type]
+                default_auth=origin_connector.auth,
             )
         if isinstance(getattr(target_connector, "auth", None), BaseAuth):
             target_connector.auth = _parse_auth_from_form(
                 form=form,
                 prefix="target_auth_",
-                default_auth=target_connector.auth,  # type: ignore[arg-type]
+                default_auth=target_connector.auth,
             )
 
     # choose native model classes for the resource
@@ -485,7 +485,7 @@ async def playground(request: Request):
             else:
                 raise ValueError(f"Unknown operation {operation!r}")
 
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             error_message = f"Error: {type(e).__name__}: {e}"
 
     context = _build_context(
