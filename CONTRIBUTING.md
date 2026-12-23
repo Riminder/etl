@@ -35,7 +35,7 @@ cd hrtech-etl
 poetry install
 ```
 
-CI runs these checks on every push to `master`, and on demand (`gh workflow run ci.yml --ref <branch>`):
+CI runs these checks on every push to `master`, and on demand: add the `run-ci` label to a PR (remove and re-add it to run again), or `gh workflow run ci.yml --ref <branch>`:
 
 ```bash
 poetry run ruff check .
