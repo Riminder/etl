@@ -1,4 +1,3 @@
-# src/hrtech_etl/connectors/warehouse_a/test.py
 from datetime import datetime
 from typing import Any, Dict, List
 

@@ -41,18 +41,17 @@ known-first-party = ["app", "hrtech_etl"]
 exclude = ["*.md"]
 
 [tool.pyright]
-include = ["app", "src", "tests", "cli.py"]
+include = ["app", "examples", "src", "tests", "cli.py"]
 # imports the warehouse_b connector, which does not exist yet
 exclude = ["src/hrtech_etl/formatters/a_to_b.py"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "src"]
-python_files = ["test_*.py", "test.py"]
+testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.coverage.run]
 source = ["app", "cli", "hrtech_etl"]
-omit = ["*/test.py", "*/formatters/a_to_b.py"]
+omit = ["*/formatters/a_to_b.py"]
 branch = true
 
 [tool.coverage.report]
