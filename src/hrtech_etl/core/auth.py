@@ -5,12 +5,15 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, Optional
 
 import requests
-from pydantic import BaseModel, Field, PrivateAttr
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 
 class BaseAuth(BaseModel, ABC):
+    # keep secrets out of logs and validation errors
+    model_config = ConfigDict(hide_input_in_errors=True)
+
     base_url: str
-    extra_headers: Dict[str, str] = Field(default_factory=dict)
+    extra_headers: Dict[str, str] = Field(default_factory=dict, repr=False)
 
     @abstractmethod
     def as_headers(self) -> Dict[str, str]:
@@ -38,14 +41,14 @@ class BaseAuth(BaseModel, ABC):
 
 class ApiKeyAuth(BaseAuth):
     header_name: str
-    api_key: str
+    api_key: str = Field(repr=False)
 
     def as_headers(self) -> Dict[str, str]:
         return {self.header_name: self.api_key}
 
 
 class TokenAuth(BaseAuth):
-    token: str
+    token: str = Field(repr=False)
     scheme: str = "Token"
 
     def as_headers(self) -> Dict[str, str]:
@@ -53,7 +56,7 @@ class TokenAuth(BaseAuth):
 
 
 class BearerAuth(BaseAuth):
-    token: str
+    token: str = Field(repr=False)
 
     def as_headers(self) -> Dict[str, str]:
         return {"Authorization": f"Bearer {self.token}"}
@@ -61,9 +64,9 @@ class BearerAuth(BaseAuth):
 
 class OAuth1Auth(BaseAuth):
     client_key: str
-    client_secret: str
-    resource_owner_key: str
-    resource_owner_secret: str
+    client_secret: str = Field(repr=False)
+    resource_owner_key: str = Field(repr=False)
+    resource_owner_secret: str = Field(repr=False)
 
     def as_headers(self) -> Dict[str, str]:
         # OAuth1 typically uses an Authorization header with a specific format.
@@ -73,7 +76,7 @@ class OAuth1Auth(BaseAuth):
 
 class OAuth2Auth(BaseAuth):
     client_id: str
-    client_secret: str
+    client_secret: str = Field(repr=False)
     token_url: str
     scope: Optional[str] = None
     _access_token: Optional[str] = PrivateAttr(default=None)
@@ -100,7 +103,7 @@ class OAuth2Auth(BaseAuth):
 
 class LoginAuth(BaseAuth):
     username: str
-    password: str
+    password: str = Field(repr=False)
     _session_token: Optional[str] = PrivateAttr(default=None)
 
     def _login(self) -> str:

@@ -1,11 +1,13 @@
 import pytest
 import requests
+from pydantic import ValidationError
 
 from hrtech_etl.core.auth import (
     ApiKeyAuth,
     BearerAuth,
     LoginAuth,
     NoAuth,
+    OAuth1Auth,
     OAuth2Auth,
     TokenAuth,
     build_auth_from_payload,
@@ -98,3 +100,31 @@ def test_build_auth_uses_the_default_class_without_auth_type():
 def test_build_auth_rejects_unknown_types():
     with pytest.raises(ValueError, match="Unknown auth_type"):
         build_auth_from_payload({"auth_type": "magic"}, NoAuth(base_url=URL))
+
+
+@pytest.mark.parametrize(
+    "auth_cls, fields, secrets",
+    [
+        (ApiKeyAuth, {"header_name": "X-Key"}, ["api_key"]),
+        (TokenAuth, {}, ["token"]),
+        (BearerAuth, {}, ["token"]),
+        (
+            OAuth1Auth,
+            {"client_key": "id"},
+            ["client_secret", "resource_owner_key", "resource_owner_secret"],
+        ),
+        (OAuth2Auth, {"client_id": "id", "token_url": URL}, ["client_secret"]),
+        (LoginAuth, {"username": "u"}, ["password"]),
+    ],
+)
+def test_secrets_are_not_printed(auth_cls, fields, secrets):
+    payload = {
+        **fields,
+        **{name: "hidden" for name in secrets},
+        "extra_headers": {"X-Other-Key": "hidden"},
+    }
+
+    assert "hidden" not in repr(auth_cls(base_url=URL, **payload))
+    with pytest.raises(ValidationError) as error:
+        auth_cls(**payload)
+    assert "hidden" not in str(error.value)

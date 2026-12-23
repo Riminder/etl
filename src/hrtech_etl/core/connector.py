@@ -258,6 +258,8 @@ class BaseConnector(ABC):
             resource=resources[-1],  # last native object of the batch
             cursor_mode=cursor.mode,  # which field to use
         )
+        if next_cursor is None:
+            return resources, None
         if isinstance(next_cursor, datetime):
             next_cursor = next_cursor.isoformat()
         return resources, str(next_cursor)

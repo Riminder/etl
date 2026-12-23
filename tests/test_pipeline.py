@@ -139,6 +139,18 @@ def test_pull_fails_when_a_full_page_shares_one_cursor_value():
         pull_jobs(origin, target, batch_size=2)
 
 
+def test_pull_stops_when_the_last_item_has_no_cursor_value():
+    job = FIVE_JOBS[0].model_copy(update={"created_at": None})
+    origin, origin_actions = make_connector(jobs=[job])
+    target, target_actions = make_connector()
+
+    cursor = pull_jobs(origin, target, cursor=Cursor(mode=CursorMode.CREATED_AT))
+
+    assert target_actions.updated == ["1"]
+    assert len(origin_actions.requests) == 1
+    assert cursor.end is None
+
+
 def test_pull_dry_run_writes_nothing():
     origin, _ = make_connector(jobs=FIVE_JOBS)
     target, target_actions = make_connector()
