@@ -43,6 +43,9 @@ class InMemoryActions(WarehouseHrflowActions):
         start = params.get("date_range_min") or ""
         return [j for j in self.jobs if j.updated_at >= start][: params["limit"]]
 
+    def fetch_jobs_by_ids(self, job_ids: List[str]) -> List[WarehouseHrflowJob]:
+        return [j for j in self.jobs if j.key in job_ids]
+
     def update_jobs(self, jobs: List[WarehouseHrflowJob]) -> List[Any]:
         self.updated.extend(j.key for j in jobs)
         return [Response(self.update_status) for _ in jobs]
@@ -224,3 +227,32 @@ def test_hrflow_push_events_reports_a_missing_provider_key():
     assert result.errors == [
         "provider_key (board_key) is required to fetch jobs by IDs"
     ]
+
+
+@pytest.mark.parametrize("mode", list(PushMode))
+def test_push_needs_the_input_of_its_mode(mode):
+    origin, _ = make_connector()
+
+    with pytest.raises(ValueError, match=f"requires `{mode.value}`"):
+        push(resource=Resource.JOB, origin=origin, target=origin, mode=mode)
+
+
+def test_push_events_applies_having():
+    origin, _ = make_connector(jobs=FIVE_JOBS)
+    target, target_actions = make_connector()
+    events = [
+        UnifiedJobEvent(event_id=i, job_id=i, type=JobEventType.CREATED)
+        for i in ("1", "2")
+    ]
+
+    result = push(
+        resource=Resource.JOB,
+        origin=origin,
+        target=target,
+        mode=PushMode.EVENTS,
+        events=events,
+        having=[Condition(field="key", op=Operator.EQ, value="2")],
+    )
+
+    assert result.skipped_having == 1
+    assert target_actions.updated == ["2"]

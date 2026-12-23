@@ -45,4 +45,4 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: poetry
       - run: poetry install
-      - run: poetry run pytest
+      - run: poetry run pytest --cov

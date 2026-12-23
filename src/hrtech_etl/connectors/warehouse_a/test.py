@@ -2,6 +2,7 @@
 from datetime import datetime
 from typing import Any, Dict, List
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -216,3 +217,52 @@ def test_api_run_push_resources_jobs_with_test_connector():
     assert result["total_resources_pushed"] == 1
     assert result["skipped_missing"] == 0
     assert result["skipped_having"] == 0
+
+
+def test_pull_profiles_keeps_the_name():
+    origin = _build_test_connector()
+    profiles, next_cursor = origin.read_profiles_batch()
+
+    unified = origin.to_unified_profile(profiles[0])
+
+    assert next_cursor == "2024-01-01T00:00:00"
+    assert origin.from_unified_profile(unified) == profiles[0]
+    assert origin.get_profile_id(profiles[0]) == "profile-1"
+
+
+def test_events_are_parsed():
+    connector = _build_test_connector()
+    raw_job = {"id": "1", "type": "job.deleted", "data": {"job": {"id": "9"}}}
+    raw_profile = {"id": "1", "type": "profile.x", "data": {"profile": {"id": "9"}}}
+
+    job_event = connector.parse_job_event(raw_job)
+    profile_event = connector.parse_profile_event(raw_profile)
+
+    assert job_event is not None and job_event.type.value == "deleted"
+    assert profile_event is not None and profile_event.type.value == "upserted"
+    assert connector.parse_job_event(raw_profile) is None
+    assert connector.parse_profile_event(raw_job) is None
+
+
+@pytest.mark.parametrize("resource", [Resource.JOB, Resource.PROFILE])
+def test_write_converts_unified_items_to_native(monkeypatch, resource):
+    connector = _build_test_connector()
+    natives, _ = connector.read_resources_batch(resource)
+    if resource == Resource.JOB:
+        unified = connector.to_unified_job(natives[0])
+    else:
+        unified = connector.to_unified_profile(natives[0])
+    written: List[Any] = []
+    monkeypatch.setattr(
+        DummyActions,
+        f"upsert_{resource.value}s",
+        lambda self, items: written.extend(items),
+    )
+
+    connector.write_resources_batch(resource, [unified])
+    connector.write_resources_batch(resource, natives)
+    connector.write_resources_batch(resource, [])
+
+    assert written == [*natives, *natives]
+    with pytest.raises(TypeError, match="Unsupported"):
+        connector.write_resources_batch(resource, ["not a model"])
