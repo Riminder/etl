@@ -824,15 +824,11 @@ hrtech-etl/
 │     │  ├─ warehouse_a/
 │     │  │  ├─ __init__.py     # WarehouseAConnector implementation + registration via ConnectorMeta
 │     │  │  ├─ models.py       # WarehouseAJob, WarehouseAProfile, WarehouseAJobEvent, WarehouseAProfileEvent
-│     │  │  ├─ actions.py      # WarehouseAActions (low-level HTTP/DB/SDK client using build_connector_params)
-│     │  │  └─ test.py         # Merged tests:
-│     │  │                     #  - direct pull(...) with DummyActions
-│     │  │                     #  - FastAPI integration tests via TestClient (api.run_pull / api.run_push)
+│     │  │  └─ actions.py      # WarehouseAActions (low-level HTTP/DB/SDK client using build_connector_params)
 │     │  └─ warehouse_b/
 │     │     ├─ __init__.py     # (placeholder / example connector)
 │     │     ├─ models.py       # (placeholder native models)
-│     │     ├─ actions.py      # (placeholder actions client)
-│     │     └─ test.py         # (optional example tests or left minimal)
+│     │     └─ actions.py      # (placeholder actions client)
 │     │
 │     └─ formatters/
 │        ├─ __init__.py
@@ -858,9 +854,11 @@ hrtech-etl/
 │  └─ templates/
 │     └─ playground.html       # Jinja2 template powering the playground UI
 │
-└─ tests/
-   └─ (empty for now)          # Reserved for future core / integration tests
-                               # Connector-specific tests live close to connectors
+├─ examples/
+│  └─ copy_hrflow_board.py     # Copy jobs from one HrFlow board to another
+│
+└─ tests/                      # Core, app, CLI and connector tests
+   └─ test_warehouse_a_connector.py  # Reference tests for a connector
 ```
 
 ---

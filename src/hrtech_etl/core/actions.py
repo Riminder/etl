@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Protocol
 
-from pydantic import BaseModel
 import requests
-
+from pydantic import BaseModel
 
 from .auth import BaseAuth
+
 
 class RequestClient(Protocol):
     """
@@ -81,7 +81,9 @@ class BaseHTTPActions(BaseModel):
     class Config:
         arbitrary_types_allowed = True
 
-    def _get(self, path: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def _get(
+        self, path: str, params: Optional[Dict[str, Any]] = None
+    ) -> requests.Response:
         """
         Replace this with real HTTP logic (e.g. requests, httpx).
         """
@@ -89,19 +91,18 @@ class BaseHTTPActions(BaseModel):
         headers = self.auth.build_headers()
         return requests.get(url, headers=headers, params=params or {})
 
-    def _post(self, path: str, json_body: Dict[str, Any]) -> Dict[str, Any]:
+    def _post(self, path: str, json_body: Dict[str, Any]) -> requests.Response:
         """
         Replace this with real HTTP logic (e.g. requests, httpx).
         """
         url = self.auth.build_url(path)
         headers = self.auth.build_headers()
         return requests.post(url, headers=headers, json=json_body)
- 
-    def _put(self, path: str, json_body: Dict[str, Any]) -> Dict[str, Any]:
+
+    def _put(self, path: str, json_body: Dict[str, Any]) -> requests.Response:
         """
         Replace this with real HTTP logic (e.g. requests, httpx).
         """
         url = self.auth.build_url(path)
         headers = self.auth.build_headers()
         return requests.put(url, headers=headers, json=json_body)
-

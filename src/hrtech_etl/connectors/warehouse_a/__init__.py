@@ -1,31 +1,32 @@
 # src/hrtech_etl/connectors/warehouse_a/__init__.py
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from pydantic import BaseModel
-from datetime import datetime
-
 
 from hrtech_etl.core.auth import ApiKeyAuth, BaseAuth
 from hrtech_etl.core.connector import BaseConnector
 from hrtech_etl.core.models import (
+    Location,
+    ProfileInfo,
     UnifiedJob,
     UnifiedJobEvent,
     UnifiedProfile,
     UnifiedProfileEvent,
 )
 from hrtech_etl.core.registry import ConnectorMeta, register_connector
-from hrtech_etl.core.types import Condition, Cursor, CursorMode, WarehouseType, Resource
-from hrtech_etl.core.utils import build_connector_params, get_cursor_native_value
+from hrtech_etl.core.types import Condition, Cursor, CursorMode, WarehouseType
+from hrtech_etl.core.utils import build_connector_params
 
+from .actions import WarehouseAActions
 from .models import (
     WarehouseAJob,
     WarehouseAJobEvent,
     WarehouseAProfile,
     WarehouseAProfileEvent,
 )
-from .actions import WarehouseAActions
 
 
 class WarehouseAConnector(BaseConnector):
@@ -45,7 +46,7 @@ class WarehouseAConnector(BaseConnector):
     # How Warehouse A expects the sort parameter to be named (?order=created_at, etc.)
     sort_param_name = "order"
 
-    def __init__(self, auth: BaseAuth, actions: WarehouseAActions):
+    def __init__(self, auth: BaseAuth):
         super().__init__(
             auth=auth,
             name="warehouse_a",
@@ -54,7 +55,7 @@ class WarehouseAConnector(BaseConnector):
 
     def _build_actions(self) -> WarehouseAActions:
         return WarehouseAActions(auth=self.auth)
-    
+
     # ------------------------------------------------------------------
     # JOBS: unified ↔ native
     # ------------------------------------------------------------------
@@ -76,12 +77,14 @@ class WarehouseAConnector(BaseConnector):
             reference=None,
             board_key="default_board",  # adapt to your real data
             board=None,
-            created_at=native.created_at.isoformat() if native.created_at else None,
-            updated_at=native.updated_at.isoformat() if native.updated_at else None,
+            created_at=native.created_at.isoformat(),
+            updated_at=native.updated_at.isoformat(),
             archived_at=None,
             name=native.title,
             summary=None,
-            location=None,  # or some real Location if you have it
+            location=Location.model_validate(
+                {}
+            ),  # or some real Location if you have it
             url=None,
             text=native.title,
             sections=None,
@@ -124,8 +127,8 @@ class WarehouseAConnector(BaseConnector):
 
     def read_jobs_batch(
         self,
-        where: List[Condition] | None,
         cursor: Cursor = Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc"),
+        where: List[Condition] | None = None,
         batch_size: int = 1000,
     ) -> Tuple[List[BaseModel], Optional[str]]:
         """
@@ -155,7 +158,7 @@ class WarehouseAConnector(BaseConnector):
 
     def _write_jobs_native(self, jobs: List[BaseModel]) -> None:
         assert all(isinstance(j, WarehouseAJob) for j in jobs)
-        self.actions.upsert_jobs(jobs)  # type: ignore[arg-type]
+        self.actions.upsert_jobs(jobs)
 
     def get_job_id(self, native_job: BaseModel) -> str:
         assert isinstance(native_job, WarehouseAJob)
@@ -179,10 +182,10 @@ class WarehouseAConnector(BaseConnector):
             key=native.profile_id,
             reference=None,
             source_key="source_default",  # adapt
-            created_at=native.created_at.isoformat() if native.created_at else None,
-            updated_at=native.updated_at.isoformat() if native.updated_at else None,
+            created_at=native.created_at.isoformat(),
+            updated_at=native.updated_at.isoformat(),
             archived_at=None,
-            info=None,  # or real ProfileInfo if you can build it
+            info=ProfileInfo.model_validate({"full_name": native.full_name}),
             text=native.full_name,
             text_language=None,
             experiences_duration=0.0,
@@ -219,14 +222,14 @@ class WarehouseAConnector(BaseConnector):
 
     def read_profiles_batch(
         self,
-        where: List[Condition] | None,
         cursor: Cursor = Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc"),
+        where: List[Condition] | None = None,
         batch_size: int = 1000,
     ) -> Tuple[List[BaseModel], Optional[str]]:
         """
         High-level read for profiles:
 
-          - builds query params (EQ / IN / search / cursor) using WarehouseAProfile metadata
+          - builds query params (EQ / IN / search / cursor) using model metadata
           - delegates to actions.fetch_profiles(params)
         """
         where = where or []
@@ -246,10 +249,9 @@ class WarehouseAConnector(BaseConnector):
 
         return self._finalize_read_batch(resources=profiles, cursor=cursor)
 
-
     def _write_profiles_native(self, profiles: List[BaseModel]) -> None:
         assert all(isinstance(p, WarehouseAProfile) for p in profiles)
-        self.actions.upsert_profiles(profiles)  # type: ignore[arg-type]
+        self.actions.upsert_profiles(profiles)
 
     def get_profile_id(self, native_profile: BaseModel) -> str:
         assert isinstance(native_profile, WarehouseAProfile)
@@ -305,12 +307,12 @@ def _build_default_connector() -> WarehouseAConnector:
 
     In real life, you'd likely create this from env vars or a config file.
     """
-    auth = ApiKeyAuth("X-API-Key", "dummy")
-    actions = WarehouseAActions(
+    auth = ApiKeyAuth(
         base_url="https://api.warehouse-a.example",
+        header_name="X-API-Key",
         api_key="dummy",
     )
-    return WarehouseAConnector(auth=auth, actions=actions)
+    return WarehouseAConnector(auth=auth)
 
 
 register_connector(

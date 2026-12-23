@@ -1,7 +1,5 @@
 # src/hrtech_etl/formatters/a_to_b.py
 
-from typing import Any
-
 from hrtech_etl.connectors.warehouse_a.models import WarehouseAJob, WarehouseAProfile
 from hrtech_etl.connectors.warehouse_b.models import WarehouseBJob, WarehouseBProfile
 

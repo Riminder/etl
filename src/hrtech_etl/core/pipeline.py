@@ -4,13 +4,12 @@ from typing import Any, Callable, Iterable, List, Optional
 
 from pydantic import BaseModel, Field
 
-from hrtech_etl.formatters.base import JobFormatter, ProfileFormatter
-
+from .auth import build_auth_from_payload
 from .connector import BaseConnector
 from .models import UnifiedJobEvent, UnifiedProfileEvent
 from .registry import get_connector_instance
 from .types import Condition, Cursor, Formatter, PushMode, PushResult, Resource
-from .utils import apply_postfilters, safe_format_resources, get_cursor_native_value
+from .utils import apply_postfilters, safe_format_resources
 
 # -------- PULL RESOURCES: JOBS or PROFILES --------
 
@@ -21,7 +20,7 @@ def pull(
     target: BaseConnector,
     cursor: Cursor,
     where: list[Condition] | None = None,  # prefilters (Prefilter)
-    having: list[Condition] | None = None,  #  postfilters on native
+    having: list[Condition] | None = None,  # postfilters on native
     formatter: Formatter = None,
     batch_size: int = 1000,
     dry_run: bool = False,
@@ -33,48 +32,51 @@ def pull(
     - `having`: postfilters on native origin jobs or profiles (core)
     - `formatter`: explicit job or profile formatter; if None, use unified default
     """
-    if not resource in (Resource.JOB, Resource.PROFILE):
+    if resource not in (Resource.JOB, Resource.PROFILE):
         raise ValueError(f"pull() resource must be 'job' or 'profile', got: {resource}")
 
-    current = cursor.start
-    last_cursor: str | None = None
+    current = cursor.model_copy()
 
     while True:
         # 1) Read native resources from origin (with prefilters translated to query)
-        native_resources, current = origin.read_resources_batch(
+        native_resources, next_start = origin.read_resources_batch(
             resource=resource,
-            cursor=cursor,
+            cursor=current,
             where=where,
             batch_size=batch_size,
         )
         if not native_resources:
             break
 
+        # The start bound is inclusive: the last item of a page comes back first
+        # on the next one, so a page that does not move the cursor is the last.
+        is_last_page = next_start is None or next_start == current.start
+        if is_last_page and len(native_resources) >= batch_size:
+            raise ValueError(
+                f"{batch_size} or more items share {cursor.mode.value}={next_start}, "
+                f"increase batch_size to read past them"
+            )
+
         # 2) Apply postfilters IN MEMORY on native objects
         native_resources = apply_postfilters(native_resources, having)
-        if not native_resources:
-            # no resources left after postfiltering, but we still advance cursor
-            if current is None:
-                break
-            last_cursor = current
-            continue
 
-        # 3) Compute last_cursor from the *last* native resource in this batch
-        last_cursor = get_cursor_native_value(
-            native_resources[-1], cursor.mode
-        )
-        # 4) Format & write to target
+        # 3) Format & write to target
         formatted_resources = safe_format_resources(
             resource, origin, target, formatter, native_resources
         )
-
-        if not dry_run:
+        if formatted_resources and not dry_run:
             target.write_resources_batch(resource, formatted_resources)
 
-        if current is None:
+        if is_last_page:
             break
+        current.start = next_start
 
-    return Cursor(mode=cursor.mode, start=cursor.start, end=last_cursor)
+    return Cursor(
+        mode=cursor.mode,
+        start=cursor.start,
+        end=current.start,
+        sort_by=cursor.sort_by,
+    )
 
 
 # -------- PUSH RESOURCES: JOBS or PROFILES --------
@@ -97,7 +99,7 @@ def push(
     Push resources from origin → target.
 
     Two modes:
-    - EVENTS: use `events` + origin.fetch_resources_by_events(...) to get native resources.
+    - EVENTS: use `events` + origin.fetch_resources_by_events(...).
     - RESOURCES: use `resources` directly as native origin resources.
 
     Push mode:
@@ -108,7 +110,7 @@ def push(
       - format (or origin-native -> UnifiedJob -> target-native)
       - write to target
     """
-    if not resource in (Resource.JOB, Resource.PROFILE):
+    if resource not in (Resource.JOB, Resource.PROFILE):
         raise ValueError(f"push() resource must be 'job' or 'profile', got: {resource}")
 
     total_events = 0
@@ -121,11 +123,11 @@ def push(
     if mode == PushMode.EVENTS:
         if events is None:
             raise ValueError("push(mode='events') requires `events`")
-        events = list(events)
-        total_events = len(events)
+        event_list: list[Any] = list(events)
+        total_events = len(event_list)
 
         for i in range(0, total_events, batch_size):
-            batch_events = events[i : i + batch_size]
+            batch_events = event_list[i : i + batch_size]
 
             try:
                 native_resources = origin.fetch_resources_by_events(
@@ -154,7 +156,8 @@ def push(
                     skipped_missing += 1
                     if not ignore_missing:
                         errors.append(
-                            f"Missing {resource.value} for event {event.event_id} ({resource.value}_id={resource_id})"
+                            f"Missing {resource.value} for event {event.event_id} "
+                            f"({resource.value}_id={resource_id})"
                         )
                     continue
 
@@ -219,10 +222,6 @@ def _load_callable(path: str) -> Callable[..., Any]:
     module = import_module(module_name)
     return getattr(module, attr)
 
-from hrtech_etl.core.auth import build_auth_from_payload
-
-
-
 
 class ResourcePullConfig(BaseModel):
     resource: str
@@ -239,11 +238,14 @@ class ResourcePullConfig(BaseModel):
     dry_run: bool = False
 
 
-def run_resource_pull_from_config(cfg: ResourcePullConfig) -> Any:
+def run_resource_pull_from_config(
+    cfg: ResourcePullConfig, formatter: Formatter = None
+) -> Cursor:
     resource: Resource = Resource(cfg.resource)
     origin: BaseConnector = get_connector_instance(cfg.origin)
     target: BaseConnector = get_connector_instance(cfg.target)
-    formatter = _load_callable(cfg.formatter) if cfg.formatter else None
+    if formatter is None and cfg.formatter:
+        formatter = _load_callable(cfg.formatter)
 
     if cfg.origin_auth is not None:
         origin.auth = build_auth_from_payload(cfg.origin_auth, origin.auth)
@@ -255,15 +257,12 @@ def run_resource_pull_from_config(cfg: ResourcePullConfig) -> Any:
         origin=origin,
         target=target,
         cursor=cfg.cursor,
-        origin_auth=cfg.origin_auth,
-        target_auth=cfg.target_auth,
         where=cfg.where,
         having=cfg.having,
         formatter=formatter,
         batch_size=cfg.batch_size,
         dry_run=cfg.dry_run,
     )
-
 
 
 class ResourcePushConfig(BaseModel):
@@ -273,35 +272,49 @@ class ResourcePushConfig(BaseModel):
     mode: str
     origin_auth: Optional[dict[str, Any]] = None
     target_auth: Optional[dict[str, Any]] = None
-    events: Optional[List[BaseModel]] = None
-    resources: Optional[List[BaseModel]] = None
+    events: Optional[List[dict[str, Any]]] = None
+    resources: Optional[List[dict[str, Any]]] = None
     having: List[Condition] = Field(default_factory=list)
     formatter: Optional[str] = None
     batch_size: int = 1000
     dry_run: bool = False
 
 
-def run_resource_push_from_config(cfg: ResourcePushConfig) -> PushResult:
+def run_resource_push_from_config(
+    cfg: ResourcePushConfig, formatter: Formatter = None
+) -> PushResult:
     resource: Resource = Resource(cfg.resource)
     origin: BaseConnector = get_connector_instance(cfg.origin)
     target: BaseConnector = get_connector_instance(cfg.target)
     mode: PushMode = PushMode(cfg.mode)
-    formatter = _load_callable(cfg.formatter) if cfg.formatter else None
+    if formatter is None and cfg.formatter:
+        formatter = _load_callable(cfg.formatter)
 
     if cfg.origin_auth is not None:
         origin.auth = build_auth_from_payload(cfg.origin_auth, origin.auth)
     if cfg.target_auth is not None:
         target.auth = build_auth_from_payload(cfg.target_auth, target.auth)
-    
+
+    native_cls = origin.job_native_cls
+    event_cls: type[UnifiedJobEvent] | type[UnifiedProfileEvent] = UnifiedJobEvent
+    if resource == Resource.PROFILE:
+        native_cls = origin.profile_native_cls
+        event_cls = UnifiedProfileEvent
+
+    events: Any = None
+    resources = None
+    if cfg.events is not None:
+        events = [event_cls.model_validate(e) for e in cfg.events]
+    if cfg.resources is not None:
+        resources = [native_cls.model_validate(r) for r in cfg.resources]
+
     return push(
         resource=resource,
         origin=origin,
         target=target,
         mode=mode,
-        origin_auth=cfg.origin_auth,
-        target_auth=cfg.target_auth,
-        events=cfg.events,
-        resources=cfg.resources,
+        events=events,
+        resources=resources,
         having=cfg.having,
         formatter=formatter,
         batch_size=cfg.batch_size,

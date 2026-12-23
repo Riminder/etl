@@ -11,25 +11,50 @@ python = "^3.10"
 fastapi = "^0.115.0"
 uvicorn = { version = "^0.30.0", extras = ["standard"] }
 pydantic = "^2.0.0"
-typer = "^0.12.0"
+typer = ">=0.16,<1.0"
 jinja2 = "^3.1.0"
 requests = "^2.32.5"
+python-multipart = ">=0.0.22,<0.1"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.0.0"
-black = "^24.0.0"
-isort = "^5.13.0"
-flake8 = "^7.0.0"
 ipdb = "^0.13.13"
+httpx = "^0.29.0"
+ruff = "^0.17.8"
+pyright = "^1.1.414"
+pytest-cov = "^7.1.0"
 
 [build-system]
 requires = ["poetry-core>=1.9.0"]
 build-backend = "poetry.core.masonry.api"
 
-[tool.black]
+[tool.ruff]
 line-length = 88
-target-version = ["py39"]
 
-[tool.isort]
-profile = "black"
-line_length = 88
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "hrtech_etl"]
+
+[tool.ruff.format]
+exclude = ["*.md"]
+
+[tool.pyright]
+include = ["app", "examples", "src", "tests", "cli.py"]
+# imports the warehouse_b connector, which does not exist yet
+exclude = ["src/hrtech_etl/formatters/a_to_b.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["app", "cli", "hrtech_etl"]
+omit = ["*/formatters/a_to_b.py"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["@abstractmethod", "if TYPE_CHECKING:", "if __name__ == .__main__.:"]

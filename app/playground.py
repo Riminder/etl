@@ -1,27 +1,27 @@
 # app/playground.py
-from typing import Any, Optional, List, Dict, Type
 import json
+from typing import Any, Dict, List, Optional, Type
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
+from hrtech_etl.core.auth import BaseAuth
 from hrtech_etl.core.connector import BaseConnector
-from hrtech_etl.core.registry import list_connectors, get_connector_instance
-from hrtech_etl.core.ui_schema import export_model_fields, export_auth_fields
+from hrtech_etl.core.expressions import Prefilter
+from hrtech_etl.core.models import UnifiedJobEvent, UnifiedProfileEvent
+from hrtech_etl.core.pipeline import pull, push
+from hrtech_etl.core.registry import get_connector_instance, list_connectors
 from hrtech_etl.core.types import (
     Condition,
-    Operator,
     Cursor,
     CursorMode,
-    Resource,
+    Operator,
     PushMode,
+    Resource,
 )
-from hrtech_etl.core.expressions import Prefilter
-from hrtech_etl.core.pipeline import pull, push
-from hrtech_etl.core.models import UnifiedJobEvent, UnifiedProfileEvent
-from hrtech_etl.core.auth import BaseAuth
+from hrtech_etl.core.ui_schema import export_auth_fields, export_model_fields
 from hrtech_etl.formatters.base import build_mapping_formatter
 
 router = APIRouter()
@@ -131,19 +131,16 @@ def _parse_resources_json(
     for item in data:
         if not isinstance(item, dict):
             raise ValueError("Each resource must be a JSON object")
-        if hasattr(model_cls, "model_validate"):  # pydantic v2
-            resources.append(model_cls.model_validate(item))  # type: ignore[attr-defined]
-        else:  # pydantic v1
-            resources.append(model_cls.parse_obj(item))  # type: ignore[attr-defined]
+        resources.append(model_cls.model_validate(item))
     return resources
 
 
 def _parse_events_json(
     form: Dict[str, Any],
     resource: Resource,
-) -> List[BaseModel]:
+) -> List[Any]:
     """
-    Parse a JSON array from 'events_json' into a list of UnifiedJobEvent or UnifiedProfileEvent.
+    Parse a JSON array from 'events_json' into a list of unified job/profile events.
     Used for push(mode=EVENTS) in the playground.
     """
     raw = form.get("events_json")
@@ -168,10 +165,7 @@ def _parse_events_json(
     for item in data:
         if not isinstance(item, dict):
             raise ValueError("Each event must be a JSON object")
-        if hasattr(model_cls, "model_validate"):  # pydantic v2
-            events.append(model_cls.model_validate(item))  # type: ignore[attr-defined]
-        else:
-            events.append(model_cls.parse_obj(item))  # type: ignore[attr-defined]
+        events.append(model_cls.model_validate(item))
     return events
 
 
@@ -195,8 +189,8 @@ def _export_auth_fields_for_connector(conn: BaseConnector) -> List[Dict[str, Any
 def _parse_auth_from_form(
     form: Dict[str, Any],
     prefix: str,
-    default_auth: BaseAuth | None,
-) -> BaseAuth | None:
+    default_auth: BaseAuth,
+) -> BaseAuth:
     """
     Rebuild an auth object from form fields with a given prefix.
 
@@ -208,15 +202,12 @@ def _parse_auth_from_form(
       - For 'extra_headers', value is expected as JSON.
       - Automatically preserve auth_type when not provided by the form.
     """
-    if default_auth is None:
-        return None
-
     auth_cls = type(default_auth)
     fields_map = getattr(auth_cls, "model_fields", None) or getattr(
         auth_cls, "__fields__", {}
     )
 
-    payload: Dict[str, Any] = {}
+    payload: Dict[str, Any] = default_auth.model_dump()
     any_seen = False
 
     for name, field in fields_map.items():
@@ -249,9 +240,7 @@ def _parse_auth_from_form(
         return default_auth
 
     # Rebuild a fresh auth object with provided overrides
-    if hasattr(auth_cls, "model_validate"):  # pydantic v2
-        return auth_cls.model_validate(payload)  # type: ignore[attr-defined]
-    return auth_cls.parse_obj(payload)  # type: ignore[attr-defined]
+    return auth_cls.model_validate(payload)
 
 
 # ---------------------------------------------------------------------------
@@ -333,7 +322,9 @@ async def playground(request: Request):
     if not connectors_meta:
         return HTMLResponse("<h1>No connectors registered</h1>", status_code=500)
 
-    form = await request.form() if request.method == "POST" else {}
+    form: Dict[str, Any] = {}
+    if request.method == "POST":
+        form = dict(await request.form())
 
     operation = form.get("operation") or "pull"  # "pull" or "push"
     push_mode = form.get("push_mode") or "resources"  # "resources" or "events"
@@ -380,13 +371,13 @@ async def playground(request: Request):
             origin_connector.auth = _parse_auth_from_form(
                 form=form,
                 prefix="origin_auth_",
-                default_auth=origin_connector.auth,  # type: ignore[arg-type]
+                default_auth=origin_connector.auth,
             )
         if isinstance(getattr(target_connector, "auth", None), BaseAuth):
             target_connector.auth = _parse_auth_from_form(
                 form=form,
                 prefix="target_auth_",
-                default_auth=target_connector.auth,  # type: ignore[arg-type]
+                default_auth=target_connector.auth,
             )
 
     # choose native model classes for the resource
@@ -453,7 +444,8 @@ async def playground(request: Request):
                         dry_run=False,
                     )
                     result_summary = (
-                        f"[PUSH/RESOURCES] total_fetched={result.total_resources_fetched}, "
+                        f"[PUSH/RESOURCES] "
+                        f"total_fetched={result.total_resources_fetched}, "
                         f"pushed={result.total_resources_pushed}, "
                         f"skipped_missing={result.skipped_missing}, "
                         f"skipped_having={result.skipped_having}"
@@ -493,7 +485,7 @@ async def playground(request: Request):
             else:
                 raise ValueError(f"Unknown operation {operation!r}")
 
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             error_message = f"Error: {type(e).__name__}: {e}"
 
     context = _build_context(

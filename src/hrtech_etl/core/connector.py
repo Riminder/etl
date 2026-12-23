@@ -1,18 +1,15 @@
 # hrtech_etl/core/connector.py
 from abc import ABC, abstractmethod
-from typing import Any, Iterable, List, Optional, Tuple, Type, Dict
+from datetime import datetime
+from typing import Any, Iterable, List, Optional, Tuple, Type
 
 from pydantic import BaseModel
 
 from .auth import BaseAuth
 from .models import UnifiedJob, UnifiedJobEvent, UnifiedProfile, UnifiedProfileEvent
-from .types import Condition, CursorMode, Resource, WarehouseType, Cursor, Operator
-from .utils import (
-    build_cursor_query_params,
-    build_eq_query_params, 
-    build_search_query_params,
-    get_cursor_native_value
-)
+from .types import Condition, Cursor, CursorMode, Resource, WarehouseType
+from .utils import get_cursor_native_value
+
 
 class BaseConnector(ABC):
     """
@@ -34,9 +31,18 @@ class BaseConnector(ABC):
     # --- AUTH / INIT ---
 
     def __init__(self, auth: BaseAuth, name: str, warehouse_type: WarehouseType):
-        self.auth = auth
         self.name = name
         self.warehouse_type = warehouse_type
+        self.auth = auth
+
+    @property
+    def auth(self) -> BaseAuth:
+        return self._auth
+
+    @auth.setter
+    def auth(self, auth: BaseAuth) -> None:
+        # actions hold their own reference to auth, so they must be rebuilt with it
+        self._auth = auth
         self.actions = self._build_actions()
 
     @abstractmethod
@@ -209,9 +215,9 @@ class BaseConnector(ABC):
     def read_resources_batch(
         self,
         resource: Resource,
-        cursor: Cursor=Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc"),
+        cursor: Cursor = Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc"),
         where: list[Condition] | None = None,
-        batch_size: int=1000,
+        batch_size: int = 1000,
     ) -> Tuple[List[BaseModel], Optional[str]]:
         if resource == Resource.JOB:
             return self.read_jobs_batch(
@@ -227,7 +233,7 @@ class BaseConnector(ABC):
             )
         else:
             raise ValueError(f"Unsupported resource: {resource}")
-    
+
     def _finalize_read_batch(
         self,
         resources: List[BaseModel],
@@ -249,10 +255,14 @@ class BaseConnector(ABC):
             return [], cursor.start
 
         next_cursor = get_cursor_native_value(
-            resource=resources[-1],      # last native object of the batch
-            cursor_mode=cursor.mode, # which field to use (id / created_at / updated_at)
+            resource=resources[-1],  # last native object of the batch
+            cursor_mode=cursor.mode,  # which field to use
         )
-        return resources, next_cursor
+        if next_cursor is None:
+            return resources, None
+        if isinstance(next_cursor, datetime):
+            next_cursor = next_cursor.isoformat()
+        return resources, str(next_cursor)
 
     def write_resources_batch(
         self,
@@ -317,4 +327,3 @@ class BaseConnector(ABC):
             raise ValueError(
                 f"Unsupported resource in fetch_resources_by_events: {resource}"
             )
-    

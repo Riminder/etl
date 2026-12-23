@@ -1,12 +1,11 @@
 import argparse
 
-from hrtech_etl.connectors.hrflow import (
-    WarehouseHrflowActions,
-    WarehouseHrflowConnector,
-)
+from pydantic import BaseModel
+
+from hrtech_etl.connectors.hrflow import WarehouseHrflowConnector
 from hrtech_etl.core.auth import ApiKeyAuth
 from hrtech_etl.core.pipeline import pull
-from hrtech_etl.core.types import Cursor, CursorMode, Resource
+from hrtech_etl.core.types import Condition, Cursor, CursorMode, Operator, Resource
 
 
 def parse_args() -> argparse.Namespace:
@@ -38,7 +37,7 @@ def parse_args() -> argparse.Namespace:
         "--batch-size",
         type=int,
         default=10,
-        help="Maximum number of jobs to transfer (default: 10).",
+        help="Number of jobs read per page (default: 10). Every page is copied.",
     )
     parser.add_argument(
         "--resource",
@@ -53,25 +52,21 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
 
-    origin = WarehouseHrflowConnector(
-        auth=ApiKeyAuth("X-API-Key", args.api_key),
-        actions=WarehouseHrflowActions(
-            base_url="https://api.hrflow.ai/v1",
-            api_key=args.api_key,
-            api_user_email=args.user_email,
-            provider_key=args.origin_provider_key,
-        ),
+    auth = ApiKeyAuth(
+        base_url="https://api.hrflow.ai/v1",
+        header_name="X-API-Key",
+        api_key=args.api_key,
+        extra_headers={"X-User-Email": args.user_email},
     )
+    origin = WarehouseHrflowConnector(auth=auth)
+    target = WarehouseHrflowConnector(auth=auth)
 
-    target = WarehouseHrflowConnector(
-        auth=ApiKeyAuth("X-API-Key", args.api_key),
-        actions=WarehouseHrflowActions(
-            base_url="https://api.hrflow.ai/v1",
-            api_key=args.api_key,
-            api_user_email=args.user_email,
-            provider_key=args.target_provider_key,
-        ),
-    )
+    where = [
+        Condition(field="board_key", op=Operator.IN, value=[args.origin_provider_key])
+    ]
+
+    def move_to_target_board(job: BaseModel) -> BaseModel:
+        return job.model_copy(update={"board_key": args.target_provider_key})
 
     # start from scratch (no cursor yet)
     cursor = Cursor(mode=CursorMode.UPDATED_AT, start=None, sort_by="asc")
@@ -82,6 +77,8 @@ def main() -> None:
         origin=origin,
         target=target,
         cursor=cursor,
+        where=where,
+        formatter=move_to_target_board,
         batch_size=args.batch_size,
     )
 

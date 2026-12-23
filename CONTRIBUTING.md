@@ -32,11 +32,16 @@ If you're unfamiliar with the project structure or core concepts, please read **
 ```bash
 git clone https://github.com/<your-org>/hrtech-etl.git
 cd hrtech-etl
-python -m venv .venv
-source .venv/bin/activate
-pip install -U pip
-pip install -e ".[dev]"
-pytest
+poetry install
+```
+
+CI runs these checks on every PR to `master` and every push to `master`:
+
+```bash
+poetry run ruff check .
+poetry run ruff format --check .
+poetry run pyright
+poetry run pytest
 ```
 
 ---
@@ -75,14 +80,15 @@ http://127.0.0.1:8000/playground
 
 # 🚀 Adding a New Connector (Most Important)
 
-A connector consists of **four files**:
+A connector consists of **three files**, plus its tests:
 
 ```
 src/hrtech_etl/connectors/<your_system>/
   ├─ models.py
   ├─ actions.py
-  ├─ __init__.py  (the connector implementation)
-  └─ test.py
+  └─ __init__.py  (the connector implementation)
+
+tests/test_<your_system>_connector.py
 ```
 
 The best reference is **warehouse_a**.
@@ -97,8 +103,9 @@ Create:
 src/hrtech_etl/connectors/my_system/
   ├── models.py
   ├── actions.py
-  ├── __init__.py
-  └── test.py
+  └── __init__.py
+
+tests/test_my_system_connector.py
 ```
 
 ---
@@ -255,7 +262,7 @@ Without registration:
 
 ---
 
-## 4.6. Step 5 — Write tests (`test.py`)
+## 4.6. Step 5 — Write tests (`tests/test_my_system_connector.py`)
 
 Tests MUST include:
 
@@ -317,7 +324,7 @@ This ensures:
 * [ ] Implement read/write batch
 * [ ] Register connector with `register_connector`
 
-### In `test.py`
+### In `tests/test_my_system_connector.py`
 
 * [ ] DummyActions
 * [ ] pull test

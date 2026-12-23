@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
+
+import requests
 
 from hrtech_etl.connectors.hrflow.models import (
     WarehouseHrflowJob,
@@ -14,6 +16,9 @@ class WarehouseHrflowActions(BaseHTTPActions):
     Low-level client for Warehouse A (HTTP, DB, SDK, ...).
     Replace the bodies with real logic.
     """
+
+    # board_key or source_key, needed to fetch items by IDs
+    provider_key: Optional[str] = None
 
     # ------------------------------------------------------------------
     # JOBS
@@ -30,11 +35,11 @@ class WarehouseHrflowActions(BaseHTTPActions):
 
         resp = self._get("/storing/jobs", params=params)
         raw_jobs = resp.json().get("data", [])
-        jobs = [WarehouseHrflowJob(**job, payload=job) for job in raw_jobs]
+        jobs = [WarehouseHrflowJob.model_validate(job) for job in raw_jobs]
 
         return jobs
 
-    def create_jobs(self, jobs: List[WarehouseHrflowJob]) -> List[Dict[str, Any]]:
+    def create_jobs(self, jobs: List[WarehouseHrflowJob]) -> List[requests.Response]:
         """
         Upsert jobs in Warehouse HrFlow.ai.
         """
@@ -50,7 +55,7 @@ class WarehouseHrflowActions(BaseHTTPActions):
             response.append(resp)
         return response
 
-    def update_jobs(self, jobs: List[WarehouseHrflowJob]) -> List[Dict[str, Any]]:
+    def update_jobs(self, jobs: List[WarehouseHrflowJob]) -> List[requests.Response]:
         """
         Update jobs in Warehouse HrFlow.ai.
         """
@@ -70,6 +75,11 @@ class WarehouseHrflowActions(BaseHTTPActions):
         """
         For event-based push: fetch jobs by IDs.
         """
+        if self.provider_key is None:
+            raise ValueError(
+                "provider_key (board_key) is required to fetch jobs by IDs"
+            )
+
         jobs = []
         for key in job_ids:
             resp = self._get(
@@ -80,9 +90,7 @@ class WarehouseHrflowActions(BaseHTTPActions):
                 },
             )
             if resp.status_code == 200:
-                jobs.append(
-                    WarehouseHrflowJob(**resp.json().get("data"), payload=resp.json())
-                )
+                jobs.append(WarehouseHrflowJob.model_validate(resp.json()["data"]))
         return jobs
 
     # ------------------------------------------------------------------
@@ -100,15 +108,14 @@ class WarehouseHrflowActions(BaseHTTPActions):
         resp = self._get("/storing/profiles", params=params)
         raw_profiles = resp.json().get("data", [])
         profiles = [
-            WarehouseHrflowProfile(**profile, payload=profile)
-            for profile in raw_profiles
+            WarehouseHrflowProfile.model_validate(profile) for profile in raw_profiles
         ]
 
         return profiles
 
     def create_profiles(
         self, profiles: List[WarehouseHrflowProfile]
-    ) -> List[Dict[str, Any]]:
+    ) -> List[requests.Response]:
         response = []
         for profile in profiles:
             resp = self._post(
@@ -123,7 +130,7 @@ class WarehouseHrflowActions(BaseHTTPActions):
 
     def update_profiles(
         self, profiles: List[WarehouseHrflowProfile]
-    ) -> List[Dict[str, Any]]:
+    ) -> List[requests.Response]:
         response = []
         for profile in profiles:
             resp = self._put(
@@ -139,6 +146,14 @@ class WarehouseHrflowActions(BaseHTTPActions):
     def fetch_profiles_by_ids(
         self, profile_ids: List[str]
     ) -> List[WarehouseHrflowProfile]:
+        """
+        For event-based push: fetch profiles by IDs.
+        """
+        if self.provider_key is None:
+            raise ValueError(
+                "provider_key (source_key) is required to fetch profiles by IDs"
+            )
+
         profiles = []
         for key in profile_ids:
             resp = self._get(
@@ -148,11 +163,8 @@ class WarehouseHrflowActions(BaseHTTPActions):
                     "key": key,
                 },
             )
-
             if resp.status_code == 200:
                 profiles.append(
-                    WarehouseHrflowProfile(
-                        **resp.json().get("data"), payload=resp.json()
-                    )
+                    WarehouseHrflowProfile.model_validate(resp.json()["data"])
                 )
         return profiles

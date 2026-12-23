@@ -115,7 +115,7 @@ class WarehouseHrflowJob(BaseModel):
             },
         },
     )
-    sections: List[Section] = Field(
+    sections: Optional[List[Section]] = Field(
         None, description="Job custom sections."
     )  # FIXME: deprecation in progress
     culture: Optional[str] = Field(
@@ -245,10 +245,10 @@ class WarehouseHrflowProfile(BaseModel):
     text_language: Optional[str] = Field(
         None, description="Code language of the Profile. type: string code ISO 639-1"
     )
-    experiences_duration: float = Field(
+    experiences_duration: Optional[float] = Field(
         None, description="Total number of years of experience."
     )
-    educations_duration: float = Field(
+    educations_duration: Optional[float] = Field(
         None, description="Total number of years of education."
     )
     experiences: Optional[List[Experience]] = Field(
@@ -257,7 +257,7 @@ class WarehouseHrflowProfile(BaseModel):
     educations: Optional[List[Education]] = Field(
         None, description="List of educations of the Profile."
     )
-    attachments: List[Attachment] = Field(
+    attachments: Optional[List[Attachment]] = Field(
         None, description="List of documents attached to the Profile."
     )
     skills: Optional[List[Skill]] = Field(

@@ -5,11 +5,9 @@ from datetime import datetime
 from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, Field
-from datetime import datetime
 
 from hrtech_etl.core.models import UnifiedJobEvent, UnifiedProfileEvent
-from hrtech_etl.core.types import Cursor, CursorMode, JobEventType, ProfileEventType
-
+from hrtech_etl.core.types import CursorMode, JobEventType, ProfileEventType
 
 # ---------------------------------------------------------------------------
 # Native resources for Warehouse A
@@ -54,7 +52,7 @@ class WarehouseAJob(BaseModel):
             # Used for CursorMode.CREATED_AT
             "cursor": CursorMode.CREATED_AT.value,
             "cursor_start_min": "created_at_min",  # lower bound param
-            "cursor_end_max": "created_at_max",    # upper bound param
+            "cursor_end_max": "created_at_max",  # upper bound param
             "cursor_order_up": "asc",
             "cursor_order_down": "desc",
             "prefilter": {"operators": ["gte", "lte"]},

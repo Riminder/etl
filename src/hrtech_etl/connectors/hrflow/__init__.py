@@ -30,7 +30,8 @@ class WarehouseHrflowConnector(BaseConnector):
     profile_native_cls = WarehouseHrflowProfile
     sort_param_name = "updated_at"
 
-    def __init__(self, auth: BaseAuth) -> None:
+    def __init__(self, auth: BaseAuth, provider_key: Optional[str] = None) -> None:
+        self.provider_key = provider_key
         super().__init__(
             auth=auth,
             name="warehouse_hrflow",
@@ -38,7 +39,7 @@ class WarehouseHrflowConnector(BaseConnector):
         )
 
     def _build_actions(self) -> WarehouseHrflowActions:
-        return WarehouseHrflowActions(auth=self.auth)
+        return WarehouseHrflowActions(auth=self.auth, provider_key=self.provider_key)
 
     # ------------------------------------------------------------------
     # JOBS: unified ↔ native
@@ -102,7 +103,7 @@ class WarehouseHrflowConnector(BaseConnector):
 
     def get_job_id(self, native_job: BaseModel) -> str:
         assert isinstance(native_job, WarehouseHrflowJob)
-        return native_job.job_id
+        return native_job.key
 
     # -------- PROFILES: unified ↔ native --------
 
@@ -170,14 +171,14 @@ class WarehouseHrflowConnector(BaseConnector):
 
     def get_profile_id(self, native_profile: BaseModel) -> str:
         assert isinstance(native_profile, WarehouseHrflowProfile)
-        return native_profile.profile_id
+        return native_profile.key
 
     # ------------------------------------------------------------------
     # EVENTS: JOBS
     # ------------------------------------------------------------------
 
     def parse_job_event(self, raw: Any) -> UnifiedJobEvent | None:
-        native_ev = WarehouseHrflowJobEvent.from_raw(raw)
+        native_ev = WarehouseHrflowJobEvent.from_payload(raw)
         if native_ev is None:
             return None
         return native_ev.to_unified()
@@ -193,7 +194,7 @@ class WarehouseHrflowConnector(BaseConnector):
     # ------------------------------------------------------------------
 
     def parse_profile_event(self, raw: Any) -> UnifiedProfileEvent | None:
-        native_ev = WarehouseHrflowProfileEvent.from_raw(raw)
+        native_ev = WarehouseHrflowProfileEvent.from_payload(raw)
         if native_ev is None:
             return None
         return native_ev.to_unified()
@@ -232,13 +233,9 @@ register_connector(
         name="warehouse_hrflow",
         label="Warehouse HrFlow.ai",
         warehouse_type=WarehouseType.CUSTOMERS,
-        job_model="hrtech_etl.connectors.warehouse_hrflow.models.WarehouseHrflowJob",
-        profile_model=(
-            "hrtech_etl.connectors." "warehouse_hrflow.models.WarehouseHrflowProfile"
-        ),
-        connector_path=(
-            "hrtech_etl.connectors." "warehouse_hrflow.WarehouseHrflowConnector"
-        ),
+        job_model="hrtech_etl.connectors.hrflow.models.WarehouseHrflowJob",
+        profile_model=("hrtech_etl.connectors.hrflow.models.WarehouseHrflowProfile"),
+        connector_path=("hrtech_etl.connectors.hrflow.WarehouseHrflowConnector"),
     ),
     factory=_build_default_connector,
 )

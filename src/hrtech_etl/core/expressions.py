@@ -89,13 +89,15 @@ def Prefilter(model_cls: Type[BaseModel], field_name: str) -> ConditionBuilder:
     # If no prefilter metadata at all, this field is not usable in prefilter expressions
     if not prefilter_meta:
         raise ValueError(
-            f"Field {field_name!r} on {model_cls.__name__} is not eligible for prefilter expressions"
+            f"Field {field_name!r} on {model_cls.__name__} "
+            f"is not eligible for prefilter expressions"
         )
 
     ops_raw = prefilter_meta.get("operators") or []
     if not ops_raw:
         raise ValueError(
-            f"Field {field_name!r} on {model_cls.__name__} has no prefilter operators defined"
+            f"Field {field_name!r} on {model_cls.__name__} "
+            f"has no prefilter operators defined"
         )
 
     allowed_ops = {Operator(op_str) for op_str in ops_raw}

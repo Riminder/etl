@@ -2,19 +2,12 @@
 from __future__ import annotations  # 👈 safe for 3.8+ if you want to keep | syntax
 
 import json
+
 import typer
 
-from hrtech_etl.core.types import (
-    Resource,
-    Cursor,
-    CursorMode,
-    PushMode,
-    Condition,
-    Operator,
-)
-from hrtech_etl.core.pipeline import pull, push
+from hrtech_etl.core.pipeline import pull
 from hrtech_etl.core.registry import get_connector_instance
-
+from hrtech_etl.core.types import Condition, Cursor, CursorMode, Operator, Resource
 
 app = typer.Typer()
 
@@ -96,16 +89,15 @@ def push_cmd(
     resource: str = typer.Option("job"),
     origin: str = typer.Option(...),
     target: str = typer.Option(...),
-    mode: str = typer.Option("events"),   # events|resources
+    mode: str = typer.Option("events"),  # events|resources
     # TODO: add options to pass events/resources (file path, stdin, etc.)
 ):
     # Not implemented yet – depends on how you want to feed events/resources.
     typer.echo("push_cmd not implemented yet.")
 
 
-
-### Example usage:Simple pull: all jobs from warehouse_a → warehouse_a
-### No WHERE, no HAVING, just incremental pull on updated_at
+# Example usage:Simple pull: all jobs from warehouse_a → warehouse_a
+# No WHERE, no HAVING, just incremental pull on updated_at
 
 """
 
@@ -121,10 +113,10 @@ python -m hrtech_etl.cli pull-cmd \
 
 """
 
-### Example usage: Pull with WHERE filters (IN + CONTAINS)
+# Example usage: Pull with WHERE filters (IN + CONTAINS)
 
 
-""""
+"""
 python -m hrtech_etl.cli pull-cmd \
   --resource job \
   --origin warehouse_a \
@@ -141,7 +133,7 @@ python -m hrtech_etl.cli pull-cmd \
 """
 
 
-### Example usage: Pull with HAVING filters (EQ on payload field)
+# Example usage: Pull with HAVING filters (EQ on payload field)
 
 """
 python -m hrtech_etl.cli pull-cmd \
@@ -154,7 +146,7 @@ python -m hrtech_etl.cli pull-cmd \
     --where '[
         {"field": "board_key", "op": "in", "value": ["board-1", "board-2"]},
         {"field": "name",      "op": "contains", "value": "engineer"}
-    ]' \    
+    ]' \
     --having '[
         {"field": "payload.status", "op": "eq", "value": "closed"}
     ]' \
