@@ -425,17 +425,10 @@ def build_search_query_params(
             continue
 
         # How this FIELD combines with other fields for the same search_field
-        field_join_raw = str(binding.get("field_join", BoolJoin.OR.value)).lower()
+        field_join = BoolJoin(binding.get("field_join", BoolJoin.OR))
 
         # How multiple VALUES inside this field combine
-        value_join_raw = str(binding.get("value_join", BoolJoin.AND.value)).lower()
-
-        field_join = (
-            BoolJoin.AND if field_join_raw == BoolJoin.AND.value else BoolJoin.OR
-        )
-        value_join = (
-            BoolJoin.AND if value_join_raw == BoolJoin.AND.value else BoolJoin.OR
-        )
+        value_join = BoolJoin(binding.get("value_join", BoolJoin.AND))
 
         values = _normalize_values_as_list(cond.value)
         if not values:
